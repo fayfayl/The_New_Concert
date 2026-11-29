@@ -5,8 +5,8 @@ const { UNOWNED } = await import(`../world/mapdata.js${VERSION}`);
 const { CLOCK_EPOCH, DAY_MS, clock, everyDay, finish, forgetOnGovernment, governmentChanged, invalidateView, live, perf } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let ALWAYS_FULL, voiceOf, FLOOR, PIT, builtLevel, connectedOf, developmentOf, developmentPitOf, findRoute, lawsFor, nationalModifier, nationalParts, occupationEfficiencyOf, occupiedFraction, partsUnder, realmAbove, relationsBetween, reparationsDue, resourceLineSteps, routeSteps, treesBuilt;
-export function link(all) { ({ ALWAYS_FULL, voiceOf, FLOOR, PIT, builtLevel, connectedOf, developmentOf, developmentPitOf, findRoute, lawsFor, nationalModifier, nationalParts, occupationEfficiencyOf, occupiedFraction, partsUnder, realmAbove, relationsBetween, reparationsDue, resourceLineSteps, routeSteps, treesBuilt } = all); }
+let ENTREPOT_DUES, holdsEntrepot, ALWAYS_FULL, voiceOf, FLOOR, PIT, builtLevel, connectedOf, developmentOf, developmentPitOf, findRoute, lawsFor, nationalModifier, nationalParts, occupationEfficiencyOf, occupiedFraction, partsUnder, realmAbove, relationsBetween, reparationsDue, resourceLineSteps, routeSteps, treesBuilt;
+export function link(all) { ({ ENTREPOT_DUES, holdsEntrepot, ALWAYS_FULL, voiceOf, FLOOR, PIT, builtLevel, connectedOf, developmentOf, developmentPitOf, findRoute, lawsFor, nationalModifier, nationalParts, occupationEfficiencyOf, occupiedFraction, partsUnder, realmAbove, relationsBetween, reparationsDue, resourceLineSteps, routeSteps, treesBuilt } = all); }
 
 // Power a unit of each fuel makes; timber counts its household share.
 const COAL_POWER = 1.5;
@@ -216,6 +216,7 @@ function tradeTerms(w, id) {
     offer: (kind) => (offers[kind] ??= offerBase && !owned.has(kind) && !STATE_REGULATED.has(kind)
       ? Math.min(1, Math.max(0, offerBase * (1 + offerFlat + (mapped.has(kind) ? others('surplusOffered.' + kind) : 0)))) : 0),
     fill: law.deficitFilled ? Math.max(0, law.deficitFilled + others('deficitFilled')) : 0,
+    dues: holdsEntrepot(w, id) ? ENTREPOT_DUES : 0,
   };
 }
 
@@ -240,6 +241,29 @@ const GOODS_VALUE = {
   baseMetals: 11500, rubber: 19000, baul: 19000, textiles: 16000, consumerGoods: 20000,
   aluminium: 32000, tungsten: 49000, rareMetals: 49000, gold: 1000000,
 };
+// $ a unit of a good is worth at customs: a traded good's value, or an item's money and materials at their value, at its generation, Gen I unless named as item:generation.
+const customsBy = new WeakMap();
+function customsValue(w, good) {
+  const [kind, g] = String(good).split(':');
+  if (kind in GOODS_VALUE) return GOODS_VALUE[kind];
+  if (!customsBy.has(w)) customsBy.set(w, new Map());
+  const held = customsBy.get(w);
+  const gen = Math.max(1, Number(g) || 1);
+  const key = kind + ':' + gen;
+  if (!held.has(key)) {
+    const eq = w.production?.equipment;
+    const item = (Array.isArray(eq?.items) ? eq.items : Object.values(eq?.items || {})).find((x) => x.id === kind);
+    let value = 0;
+    if (item) {
+      // Materials by ceil(points * rate ^ (g - 1)) / points and money by rate ^ (g - 1), as production costs a generation.
+      const rate = eq.costPerGeneration ?? 1.5;
+      const scale = Math.ceil(item.points * rate ** (gen - 1)) / item.points;
+      value = (item.money || 0) * rate ** (gen - 1) + Object.entries(item.materials || {}).reduce((a, [k, n]) => a + n * scale * (GOODS_VALUE[k] || 0), 0);
+    }
+    held.set(key, value);
+  }
+  return held.get(key);
+}
 // Coal and oil a route burns; to follow the cargo origin's Oil-fired shipping research, not yet in the tree.
 const COAL_SHARE = 0.7;
 const OIL_SHARE = 0.3;
@@ -278,12 +302,15 @@ function tariffCeilings(w, id) {
   }
   return out;
 }
-// The ceiling on a product, a class or everything; everything takes the highest class's.
-const ceilingOn = (w, ceilings, product) => (product === 'all' ? Math.max(...Object.values(ceilings))
+// Goods no tariff is charged on.
+const DUTY_FREE = new Set(['gold']);
+// The ceiling on a product, a class or everything; everything takes the highest class's; 0 on a duty-free good.
+const ceilingOn = (w, ceilings, product) => (DUTY_FREE.has(product) ? 0 : product === 'all' ? Math.max(...Object.values(ceilings))
   : ceilings[TARIFF_CLASSES.includes(product) ? product : productClass(w, product)] ?? 0);
 
-// A charging country's rate on a seller's good: the narrowest entry, a country before every country, a good before its class before everything.
+// A charging country's rate on a seller's good: the narrowest entry, a country before every country, a good before its class before everything; 0 on a duty-free good.
 function tariffRate(w, entry, seller, kind) {
+  if (DUTY_FREE.has(kind)) return 0;
   const cls = productClass(w, kind);
   for (const t of [seller, 'all']) {
     for (const p of [kind, cls, 'all']) {
@@ -347,13 +374,13 @@ function* tariffsFreshSteps(w) {
 }
 
 // The route a seller's cargo takes to a buyer, or null where none is open: the cheapest path from the seller's hub to the buyer's, or to its capital where end is 'capital'.
-// cost: points with each stop's tariff on this cargo. untaxed: the same route without them. stops: the country of each port call and border crossing. rates: the tariff at each stop. legs: the path.
-function routeOf(w, from, to, kind, index = tariffsToday(w), memo = null, end = null) {
-  return findRoute(w, from, to, ratesOn(w, index, from, kind), memo, end);
+// cost: points of shipping. stops: the country of each port call and border crossing. calls: each stop's port factor. legs: the path.
+function routeOf(w, from, to, memo = null, end = null) {
+  return findRoute(w, from, to, memo, end);
 }
 // The same in steps, pausing while a tree is built.
-function* routeOfSteps(w, from, to, kind, index, memo = null, end = null) {
-  return yield* routeSteps(w, from, to, ratesOn(w, index, from, kind), memo, end);
+function* routeOfSteps(w, from, to, memo = null, end = null) {
+  return yield* routeSteps(w, from, to, memo, end);
 }
 
 // Where a country's side of a good lies on the map, as [province id, share], largest first: surplus by province for a seller, demand by province for a buyer; what no province holds is the capital's, as null.
@@ -375,58 +402,76 @@ function tradeEnds(bag, kind, selling) {
   return list.map(([p, n]) => [p, n / total]).sort((x, y) => y[1] - x[1]);
 }
 
-// Every other country's tariff on a seller's good, as a signature and a map; kept per index.
-const ratesBy = new WeakMap();
-function ratesOn(w, index, from, kind) {
-  if (!ratesBy.has(index)) ratesBy.set(index, new Map());
-  const held = ratesBy.get(index);
-  const key = from + '|' + kind;
-  if (!held.has(key)) {
-    const rates = new Map();
-    for (const [c, entry] of index) {
-      const n = c === from ? 0 : tariffRate(w, entry, from, kind);
-      if (n > 0) rates.set(c, n);
-    }
-    held.set(key, [[...rates].map(([c, n]) => c + ':' + n).join(), rates]);
-  }
-  return held.get(key);
+// The buyer's tariff on a seller's good, charged where it lands.
+function landingRate(w, index, seller, buyer, kind) {
+  const entry = seller === buyer ? null : index.get(buyer);
+  return entry ? tariffRate(w, entry, seller, kind) : 0;
 }
 
-// What a buyer counts a unit of a seller's cargo as costing to land: its value with the tariffs along the route, and the shipping; cheaper by the buyer's good view of the seller and dearer by a poor one.
-function landedCost(route, relations, value) {
-  const charged = (route.rates || []).reduce((a, n) => a + n, 0);
-  return (value * (1 + charged) + route.untaxed * POINT_DOLLARS) / (1 + relations / 100);
+// What a buyer counts a unit of a seller's cargo as costing to land: its value with the buyer's tariff, and the shipping; cheaper by the buyer's good view of the seller and dearer by a poor one.
+function landedCost(route, relations, value, rate = 0) {
+  return (value * (1 + rate) + route.cost * POINT_DOLLARS) / (1 + relations / 100);
 }
 
-// The highest rate each country levies on each other, whatever on, as [levier, taxed, rate].
-// Each levier's rows, by its table, ceilings and the countries in play.
-const highestBy = new Map();
-function highestTariffs(w) { return finish(highestTariffSteps(w)); }
+// The head of a polity's bloc: its realm, or the bloc of its suzerain.
+function blocOf(w, id, seen = new Set()) {
+  const v = voiceOf(w, id);
+  if (seen.has(v)) return v;
+  seen.add(v);
+  const over = w.table?.polityById?.get(v)?.suzerain || w.table?.polityById?.get(id)?.suzerain;
+  return over && over !== v && w.table?.polityById?.has(over) ? blocOf(w, over, seen) : v;
+}
+
+// The middle of a list of rates, the mean of the two middle ones for an even count; 0 for none.
+function median(xs) {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// A levier's usual rate on each class, the median of what it charges every foreign polity outside its bloc, as medians;
+// and rows [levier, taxed, excess] for each such polity charged above it, the excess the largest over the classes.
+function tariffExcessOf(w, by, entry, ids = [...(w.government?.byPolity?.keys() || [])], blocs = null) {
+  const bloc = (id) => blocs?.get(id) ?? blocOf(w, id);
+  const mine = bloc(by);
+  const keys = [...entry.rates.keys()].map((k) => k.split('|'));
+  const named = new Set(keys.map(([t]) => t).filter((t) => t !== 'all'));
+  // By class, the goods an entry names, and one good it does not name, gold aside.
+  const goodsNamed = new Set(keys.map(([, p]) => p).filter((p) => p !== 'all' && !TARIFF_CLASSES.includes(p)));
+  const goods = TARIFF_CLASSES.map((c) => [...[...goodsNamed].filter((k) => productClass(w, k) === c),
+    tariffGoods(w).find((k) => productClass(w, k) === c && !goodsNamed.has(k) && !DUTY_FREE.has(k))].filter(Boolean));
+  const classRates = (t) => goods.map((list) => list.reduce((a, k) => Math.max(a, tariffRate(w, entry, t, k)), 0));
+  const toAny = classRates(ANY);
+  const foreign = ids.filter((t) => t !== by && bloc(t) !== mine);
+  const charged = foreign.map((t) => (named.has(t) ? classRates(t) : toAny));
+  const medians = TARIFF_CLASSES.map((c, i) => median(charged.map((r) => r[i])));
+  const rows = [];
+  foreign.forEach((t, j) => {
+    const n = Math.max(...charged[j].map((r, i) => r - medians[i]));
+    if (n > 1e-9) rows.push([by, t, n]);
+  });
+  return { medians: Object.fromEntries(TARIFF_CLASSES.map((c, i) => [c, medians[i]])), rows };
+}
+
+// Every levier's rows of excess over its usual rate.
+// Each levier's rows, by its table, ceilings and the blocs in play.
+const excessBy = new Map();
+function tariffExcess(w) { return finish(tariffExcessSteps(w)); }
 
 // The same in steps, pausing between leviers.
-function* highestTariffSteps(w) {
+function* tariffExcessSteps(w) {
   const out = [];
   const ids = [...(w.government?.byPolity?.keys() || [])];
+  const blocs = new Map(ids.map((id) => [id, blocOf(w, id)]));
+  const blocSig = ids.map((id) => id + ':' + blocs.get(id)).join();
   let worked = 0;
   for (const [by, entry] of yield* tariffsTodaySteps(w)) {
     if (++worked % TARIFF_SLICE === 0) yield;
-    const sig = ids.length + '|' + Object.values(entry.ceilings).join() + '|' + [...entry.rates].join();
-    const held = highestBy.get(by);
+    const sig = blocSig + '|' + Object.values(entry.ceilings).join() + '|' + [...entry.rates].join();
+    const held = excessBy.get(by);
     if (held?.[0] === sig && held[1] === w) { out.push(...held[2]); continue; }
-    const rows = [];
-    const keys = [...entry.rates.keys()].map((k) => k.split('|'));
-    const named = new Set(keys.map(([t]) => t).filter((t) => t !== 'all'));
-    // The goods an entry names, and one good of each class it does not name.
-    const goodsNamed = new Set(keys.map(([, p]) => p).filter((p) => p !== 'all' && !TARIFF_CLASSES.includes(p)));
-    const goods = [...goodsNamed, ...TARIFF_CLASSES.map((c) => tariffGoods(w).find((k) => productClass(w, k) === c && !goodsNamed.has(k))).filter(Boolean)];
-    const top = (t) => goods.reduce((a, k) => Math.max(a, tariffRate(w, entry, t, k)), 0);
-    const toAny = top(ANY);
-    for (const t of ids) {
-      if (t === by) continue;
-      const n = named.has(t) ? top(t) : toAny;
-      if (n > 0) rows.push([by, t, n]);
-    }
-    highestBy.set(by, [sig, w, rows]);
+    const { rows } = tariffExcessOf(w, by, entry, ids, blocs);
+    excessBy.set(by, [sig, w, rows]);
     out.push(...rows);
   }
   return out;
@@ -465,46 +510,54 @@ function tariffTable(w, tag) {
 }
 
 // A country's trade for a day; shipping: what the state paid for its shipments' bunkering and tariffs, by stop.
-// with: by the seller and the buyer of the cargo, the tariffs, bunkering and state fuel sold at the country's stops.
-const tradeBooks = () => ({ bought: {}, sold: {}, from: {}, to: {}, landed: 0, tariffs: 0, tariffsFrom: {}, tariffsOn: {}, tariffsPaid: 0, tariffsTo: {}, bunkering: 0, fuelSales: 0, fuelBurnt: { coal: 0, oil: 0 }, shipping: 0, shippingTo: {}, with: {} });
+// with: by the seller and the buyer of the cargo, the bunkering, port dues and state fuel sold at the country's stops, and the tariffs it charged on landing.
+const tradeBooks = () => ({ bought: {}, sold: {}, from: {}, to: {}, landed: 0, tariffs: 0, tariffsFrom: {}, tariffsOn: {}, tariffsPaid: 0, tariffsTo: {}, bunkering: 0, portDues: 0, fuelSales: 0, fuelBurnt: { coal: 0, oil: 0 }, shipping: 0, shippingTo: {}, with: {} });
 
-// Cargo put in at each stop on a route, the bunkering and fuel it takes on there, and the tariff charged there on the seller's goods.
-// payer: a state paying a shipment's bunkering and tariffs, charged no tariff at its own stops; else the seller's tariffs paid.
-function bookStops(w, trade, route, n, seller, kind, terms = null, payer = null, buyer = null) {
+// Cargo put in at each stop on a route and what it spends there, the port dues an entrepot's state takes of it and the bunkering and fuel the rest buys; the buyer's tariff at rate on its customs value where it lands.
+// payer: a state paying a shipment's bunkering and tariffs, charged no tariff on its own landing; else the seller's tariffs paid.
+function bookStops(w, trade, route, n, seller, kind, terms = null, payer = null, buyer = null, rate = 0, value = customsValue(w, kind)) {
   if (!trade.has(seller)) trade.set(seller, tradeBooks());
   if (payer && !trade.has(payer)) trade.set(payer, tradeBooks());
   const s = trade.get(seller), p = payer && trade.get(payer);
   for (let i = 0; i < route.stops.length; i++) {
+    // A port call, or a border crossing; a shared stop is always a port.
+    const port = !!(route.shares?.[i] || route.ports?.[i]);
     // A shared stop books each port's part where it calls.
-    for (const { stop, rate, share } of route.shares?.[i] || [{ stop: route.stops[i], rate: route.rates[i], share: 1 }]) {
+    for (const { stop, share } of route.shares?.[i] || [{ stop: route.stops[i], share: 1 }]) {
       const m = n * share;
       if (!trade.has(stop)) trade.set(stop, tradeBooks());
       const at = trade.get(stop);
       at.landed += m;
       const spent = STOP_POINTS * POINT_DOLLARS * m;
       const owner = terms?.get(stop) || tradeTermsOf(w, stop);
-      const fuel = spent * (COAL_SHARE * owner.owns('coal') + OIL_SHARE * owner.owns('oil'));
-      at.bunkering += spent;
+      const dues = port ? spent * (owner.dues || 0) : 0;
+      const bunkered = spent - dues;
+      const fuel = bunkered * (COAL_SHARE * owner.owns('coal') + OIL_SHARE * owner.owns('oil'));
+      at.bunkering += bunkered;
+      at.portDues += dues;
       at.fuelSales += fuel;
-      const due0 = stop === payer ? 0 : STOP_POINTS * POINT_DOLLARS * rate * m;
       for (const party of [seller, buyer]) {
         if (!party || party === stop) continue;
-        const x = (at.with[party] ||= { tariffs: 0, bunkering: 0, fuelSales: 0 });
-        x.tariffs += due0; x.bunkering += spent; x.fuelSales += fuel;
+        const x = (at.with[party] ||= { tariffs: 0, bunkering: 0, portDues: 0, fuelSales: 0 });
+        x.bunkering += bunkered; x.portDues += dues; x.fuelSales += fuel;
       }
       at.fuelBurnt.coal += STOP_FUEL * m * COAL_SHARE;
       at.fuelBurnt.oil += STOP_FUEL * m * OIL_SHARE;
       if (p) { p.shipping += spent; p.shippingTo[stop] = (p.shippingTo[stop] || 0) + spent; }
-      const due = due0;
-      if (!due) continue;
-      at.tariffs += due;
-      at.tariffsFrom[seller] = (at.tariffsFrom[seller] || 0) + due;
-      at.tariffsOn[kind] = (at.tariffsOn[kind] || 0) + due;
-      if (p) { p.shipping += due; p.shippingTo[stop] += due; continue; }
-      s.tariffsPaid += due;
-      s.tariffsTo[stop] = (s.tariffsTo[stop] || 0) + due;
     }
   }
+  // The buyer's tariff, once, on the value of what lands.
+  const due = buyer && buyer !== seller && buyer !== payer ? rate * value * n : 0;
+  if (!due) return;
+  if (!trade.has(buyer)) trade.set(buyer, tradeBooks());
+  const at = trade.get(buyer);
+  at.tariffs += due;
+  at.tariffsFrom[seller] = (at.tariffsFrom[seller] || 0) + due;
+  at.tariffsOn[kind] = (at.tariffsOn[kind] || 0) + due;
+  (at.with[seller] ||= { tariffs: 0, bunkering: 0, portDues: 0, fuelSales: 0 }).tariffs += due;
+  if (p) { p.shipping += due; p.shippingTo[buyer] = (p.shippingTo[buyer] || 0) + due; return; }
+  s.tariffsPaid += due;
+  s.tariffsTo[buyer] = (s.tariffsTo[buyer] || 0) + due;
 }
 
 // Buyers served and routes asked for between pauses of a market in steps, where no route needs a tree built.
@@ -601,10 +654,11 @@ function tradeMarket(w, out, tariffs = null) {
           if (relations === null || 1 + relations / 100 <= 0) continue;
           // A pause after a route tree is built, or after ROUTE_SLICE routes.
           const built = treesBuilt();
-          const route = yield* routeOfSteps(w, ids[at[j]], buyer, kind, tariffs, hostile);
+          const route = yield* routeOfSteps(w, ids[at[j]], buyer, hostile);
           if (treesBuilt() !== built || ++asked >= ROUTE_SLICE) { asked = 0; yield; }
           if (!route) { row.unrouted++; continue; }
-          list.push({ j, route, cost: landedCost(route, relations, GOODS_VALUE[kind] || 0), n: 0 });
+          const rate = landingRate(w, tariffs, ids[at[j]], buyer, kind);
+          list.push({ j, route, rate, cost: landedCost(route, relations, customsValue(w, kind), rate), n: 0 });
         }
         if (list.length) reach.set(bi, list);
       }
@@ -670,10 +724,10 @@ function tradeMarket(w, out, tariffs = null) {
             s.sold[kind] = (s.sold[kind] || 0) + n;
             (t.from[kind] ||= {})[seller] = (t.from[kind][seller] || 0) + n;
             (s.to[kind] ||= {})[buyer] = (s.to[kind][buyer] || 0) + n;
-            // Cargo put in at each stop on the route, the bunkering and fuel it takes on there, and the tariff charged there.
+            // Cargo put in at each stop on the route, the bunkering and fuel it takes on there, and the buyer's tariff where it lands.
             if (saleOf.has(x)) saleOf.get(x).amount += n;
             else { saleOf.set(x, { kind, seller, buyer, amount: n, route: x.route }); sales.push(saleOf.get(x)); }
-            bookStops(w, trade, x.route, n, seller, kind, terms, null, buyer);
+            bookStops(w, trade, x.route, n, seller, kind, terms, null, buyer, x.rate);
           }
         }
       }
@@ -874,7 +928,7 @@ function* supplySteps(w, settle = false) {
         if (!s.n) continue;
         const from = senderOf(x, s);
         if (!back) {
-          const route = yield* routeOfSteps(w, from, s.to, shipmentGood(s.kind), tariffs, routeMemo, 'capital');
+          const route = yield* routeOfSteps(w, from, s.to, routeMemo, 'capital');
           if (!route) continue;
           shipped.push({ x, from, to: s.to, kind: s.kind, n: s.n, route });
         }
@@ -943,14 +997,14 @@ function* supplySteps(w, settle = false) {
   yield;
   let tradeMs = 0;
   const market = tradeMarket(w, out, tariffs);
-  // Shipments sent today book their stops as market cargo does, their bunkering and tariffs charged to the payer.
-  for (const s of shipped) bookStops(w, market.trade, s.route, s.n, s.from, shipmentGood(s.kind), null, shippingPayer(s.x, s.from, s.to), s.to);
+  // Shipments sent today book their stops as market cargo does, their bunkering and the receiver's tariff charged to the payer.
+  for (const s of shipped) bookStops(w, market.trade, s.route, s.n, s.from, shipmentGood(s.kind), null, shippingPayer(s.x, s.from, s.to), s.to, landingRate(w, tariffs, s.from, s.to, shipmentGood(s.kind)), customsValue(w, s.kind));
   // Each lease and agreement drawn on the routes at what gathered for it today.
   for (const x of held) {
     for (const s of shipmentsOf(x)) {
       if (!s.today || s.day < clock.day - 1) continue;
       const from = senderOf(x, s);
-      const route = yield* routeOfSteps(w, from, s.to, shipmentGood(s.kind), tariffs, routeMemo, 'capital');
+      const route = yield* routeOfSteps(w, from, s.to, routeMemo, 'capital');
       if (route) market.sales.push({ kind: shipmentGood(s.kind), seller: from, buyer: s.to, amount: s.today, route, via: shipmentVia(x), from: shipmentFrom(x, s) });
     }
   }
@@ -960,7 +1014,7 @@ function* supplySteps(w, settle = false) {
       .map((x) => ({ x, to: x.second, kind: x.good, today: x.amount }));
     for (const s of [...noted.values(), ...equipment]) {
       const from = senderOf(s.x, s);
-      const route = yield* routeOfSteps(w, from, s.to, shipmentGood(s.kind), tariffs, routeMemo, 'capital');
+      const route = yield* routeOfSteps(w, from, s.to, routeMemo, 'capital');
       if (route) market.sales.push({ kind: shipmentGood(s.kind), seller: from, buyer: s.to, amount: s.today, route, via: shipmentVia(s.x), from: shipmentFrom(s.x, s) });
     }
   }
@@ -1090,4 +1144,4 @@ everyDay(function* (w) {
   if (moved) { w.resourceLines = yield* resourceLineSteps(w); invalidateView(); }
 });
 
-export { COAL_POWER, GAS_POWER, OIL_FUEL, TIMBER_POWER, PEOPLE_PER_FOOD, PER_PERSON, FISH_TIER, FERTILISER, UNFERTILISED, FOOD_HAPPINESS, GOODS_HAPPINESS, GOLD_HAPPINESS, SHORTAGE_K, RESERVE_DAYS, RESERVE_STORAGE, lostAt, SHIPMENT_DAYS, shipmentKey, shipmentDue, shipmentDays, gatherShipment, SHIPPING_TERMS, shippingPayer, shipmentVia, shipmentGood, setShippingTerms, addAgreement, tradeBooks, bookStops, activeLeases, activeAgreements, agreementPrice, STATE_REGULATED, tradedKinds, tradeTerms, tradeTermsOf, STOP_POINTS, POINT_DOLLARS, COAL_SHARE, OIL_SHARE, STOP_FUEL, TARIFF_CLASSES, productClass, tariffCeilings, tariffRate, tariffIndex, TARIFF_SLICE, tariffIndexSteps, tariffsToday, tariffsTodaySteps, tariffsFresh, tariffsFreshSteps, routeOf, routeOfSteps, tradeEnds, GOODS_VALUE, landedCost, SHARE_BAND, SHARE_SELLERS, MIN_LOT, highestTariffs, highestTariffSteps, setTariff, tariffTable, tradeMarket, provinceYields, heldYields, dailySupply, SUPPLY_SLICE, supplySteps, foodHappiness };
+export { COAL_POWER, GAS_POWER, OIL_FUEL, TIMBER_POWER, PEOPLE_PER_FOOD, PER_PERSON, FISH_TIER, FERTILISER, UNFERTILISED, FOOD_HAPPINESS, GOODS_HAPPINESS, GOLD_HAPPINESS, SHORTAGE_K, RESERVE_DAYS, RESERVE_STORAGE, lostAt, SHIPMENT_DAYS, shipmentKey, shipmentDue, shipmentDays, gatherShipment, SHIPPING_TERMS, shippingPayer, shipmentVia, shipmentGood, setShippingTerms, addAgreement, tradeBooks, bookStops, activeLeases, activeAgreements, agreementPrice, STATE_REGULATED, tradedKinds, tradeTerms, tradeTermsOf, STOP_POINTS, POINT_DOLLARS, COAL_SHARE, OIL_SHARE, STOP_FUEL, TARIFF_CLASSES, DUTY_FREE, productClass, tariffCeilings, tariffRate, tariffIndex, TARIFF_SLICE, tariffIndexSteps, tariffsToday, tariffsTodaySteps, tariffsFresh, tariffsFreshSteps, routeOf, routeOfSteps, tradeEnds, GOODS_VALUE, customsValue, landingRate, landedCost, SHARE_BAND, SHARE_SELLERS, MIN_LOT, blocOf, median, tariffExcessOf, tariffExcess, tariffExcessSteps, setTariff, tariffTable, tradeMarket, provinceYields, heldYields, dailySupply, SUPPLY_SLICE, supplySteps, foodHappiness };

@@ -21,6 +21,8 @@ const PORT_MAX = 4;
 // Spirit tag making every port of its holder an entrepot, where a call costs ENTREPOT_FACTOR of the plain stop.
 const ENTREPOT = 'entrepot';
 const ENTREPOT_FACTOR = 0.5;
+// Share of what each unit of cargo spends at a call at an entrepot holder's port that its state takes as port dues.
+const ENTREPOT_DUES = 0.5;
 // Km of unbroken land passage at which its cost doubles.
 const STEP_KM = 4000;
 // Km a ship sails on one load of coal: a sea leg costs its worked km up to it, and more beyond, double at twice it.
@@ -60,7 +62,7 @@ const kmBetween = (a, b) => distanceKm({ lat: a[0] * RAD, lon: a[1] * RAD }, { l
 const passage = (km, mode) => km * MODE_POINTS[mode] * (1 + km / STEP_KM);
 // Points to sail km in one passage, of which worked is the km each counted at its region's mode.
 const sailing = (km, worked = km) => worked * (1 + Math.max(0, km - PASSAGE_KM) / PASSAGE_KM);
-// A whole sea leg with its call, untaxed.
+// A whole sea leg with its call.
 const seaLeg = (km, worked = km, factor = 1) => sailing(km, worked) + STOP_POINTS * factor;
 // Highest level road and electricity are built to.
 const LEVEL_MAX = 10;
@@ -141,9 +143,17 @@ function dockyardSig(w) {
   return [...out].sort().join();
 }
 
+// Spirits tagged entrepot, by id.
+const entrepotSpirits = (w) => new Set((w.government?.spirits?.spirits || []).filter((x) => (x.tags || []).includes(ENTREPOT)).map((x) => x.id || x.name));
+// Whether a country holds a spirit tagged entrepot.
+function holdsEntrepot(w, id) {
+  const tagged = entrepotSpirits(w);
+  return (w.government?.byPolity?.get(id)?.spirits || []).some((x) => tagged.has(x));
+}
+
 // Provinces of countries holding a spirit tagged entrepot.
 function entrepotProvinces(w) {
-  const tagged = new Set((w.government?.spirits?.spirits || []).filter((x) => (x.tags || []).includes(ENTREPOT)).map((x) => x.id || x.name));
+  const tagged = entrepotSpirits(w);
   const held = new Set();
   for (const [id, gov] of w.government?.byPolity || []) if ((gov.spirits || []).some((x) => tagged.has(x))) held.add(id);
   const out = new Set();
@@ -384,7 +394,7 @@ function buildSeaGraph(w) {
   const parentFor = (i, j) => (straight[i * P + j] ? direct.parent : parent);
 
   const tSea = performance.now() - t0;
-  // A leg is dropped where a port on its way splits it for less, even after a full stop and tariff there.
+  // A leg is dropped where a port on its way splits it for less, even after a full stop there.
   // A leg too short to split: a call saves at most what it costs beyond PASSAGE_KM, against a stop at the cheapest port.
   const whole = (L, Wk) => Wk * Math.max(0, L - PASSAGE_KM) / PASSAGE_KM < STOP_POINTS * Math.min(1, ENTREPOT_FACTOR);
   const legAt = (a, b) => seaLeg(km[a * P + b], worked[a * P + b], factor[b]);
@@ -682,14 +692,14 @@ function hostileTo(w, land, id, memo) {
 // Sea regions closed to a seller's cargo to a buyer, as a set of region indices; none until sea control is built.
 function closedSeas(w, from, to) { return null; }
 
-// Cheapest way from one county to every other, under the tariffs given and around the countries given; the costs are dropped once built.
-function treeFrom(w, land, sea, start, rates, blocked, closed) { return finish(treeSteps(w, land, sea, start, rates, blocked, closed)); }
+// Cheapest way from one county to every other, around the countries given; the costs are dropped once built.
+function treeFrom(w, land, sea, start, blocked, closed) { return finish(treeSteps(w, land, sea, start, blocked, closed)); }
 
 // Counties settled between pauses of a tree built in steps.
 const TREE_SLICE = 2000;
 
 // The same in steps, pausing between counties.
-function* treeSteps(w, land, sea, start, rates, blocked, closed) {
+function* treeSteps(w, land, sea, start, blocked, closed) {
   const NC = land.NC;
   let settled = 0;
   const dist = new Float64Array(NC).fill(Infinity);
@@ -713,7 +723,7 @@ function* treeSteps(w, land, sea, start, rates, blocked, closed) {
       if (cv >= 0 && blocked[cv]) continue;
       let n = d + cost[e] + unload;
       if (via[u] > 0 && land.rail[via[u] - 1] !== land.rail[e]) n += STOP_POINTS * RAIL_HANDLING;
-      if (cv >= 0 && cv !== cu) n += STOP_POINTS * (1 + rates[cv]);
+      if (cv >= 0 && cv !== cu) n += STOP_POINTS;
       if (better(n, dist[v], u, parent[v])) { dist[v] = n; parent[v] = u; via[v] = e + 1; heap.push(n, v); }
     }
     const i = portAt[u];
@@ -722,7 +732,7 @@ function* treeSteps(w, land, sea, start, rates, blocked, closed) {
     for (let e = edgeOff[i], end = edgeOff[i + 1]; e < end; e++) {
       const v = quayCounty[edgeTo[e]], cv = ctrl[v];
       if (v <= 0 || cv < 0 || blocked[cv]) continue;
-      const n = d + load + edgeSail[e] + edgeCall[e] * (1 + rates[cv]) * warAt[v];
+      const n = d + load + edgeSail[e] + edgeCall[e] * warAt[v];
       if (n >= dist[v]) continue;
       if (closed && seaLegRegions(sea, e).some((r) => closed.has(r))) continue;
       dist[v] = n; parent[v] = u; via[v] = -(e + 1); heap.push(n, v);
@@ -732,7 +742,7 @@ function* treeSteps(w, land, sea, start, rates, blocked, closed) {
 }
 
 // The legs from a tree's start to a county: land steps merged by mode until a border, through counties; sea legs port to port.
-function legsTo(w, land, sea, t, target, rates) {
+function legsTo(w, land, sea, t, target) {
   const blocked = t.blocked;
   const steps = [];
   for (let v = target; v !== t.start; v = t.parent[v]) steps.push(v);
@@ -747,7 +757,7 @@ function legsTo(w, land, sea, t, target, rates) {
     const cu = land.ctrl[u], cv = land.ctrl[v];
     if (e < 0) {
       const k = sea.edgeKm[-e - 1];
-      legs.push({ mode: 'sea', from: id(u), to: id(v), km: k, stop: country(v), rate: rates[cv], call: sea.factor[sea.edgeTo[-e - 1]] * land.warAt[v], points: sailing(k, sea.edgeWorked[-e - 1]), edge: -e - 1 });
+      legs.push({ mode: 'sea', from: id(u), to: id(v), km: k, stop: country(v), call: sea.factor[sea.edgeTo[-e - 1]] * land.warAt[v], points: sailing(k, sea.edgeWorked[-e - 1]), edge: -e - 1 });
       open = null;
     } else {
       const mode = land.rail[e - 1] ? 'rail' : 'road';
@@ -755,11 +765,11 @@ function legsTo(w, land, sea, t, target, rates) {
       if (!open || open.mode !== mode) {
         const last = legs[legs.length - 1];
         const switched = last && last.mode !== 'sea' && last.mode !== mode;
-        open = { mode, from: id(u), to: id(v), km: 0, stop: null, rate: 0, call: 1, points: switched ? STOP_POINTS * RAIL_HANDLING : 0, through: [cs.atIndex[u].id] };
+        open = { mode, from: id(u), to: id(v), km: 0, stop: null, call: 1, points: switched ? STOP_POINTS * RAIL_HANDLING : 0, through: [cs.atIndex[u].id] };
         legs.push(open);
       }
       open.to = id(v); open.km += k; open.points += land.cost[e - 1]; open.through.push(cs.atIndex[v].id);
-      if (cv >= 0 && cv !== cu) { open.stop = country(v); open.rate = rates[cv]; open = null; }
+      if (cv >= 0 && cv !== cu) { open.stop = country(v); open = null; }
     }
     u = v;
   }
@@ -775,19 +785,18 @@ function legsTo(w, land, sea, t, target, rates) {
     l.through = seaLegRegions(sea, l.edge).map((r) => w.sea.atIndex[r].id).reverse();
     Object.defineProperty(l, 'edge', { value: l.edge, enumerable: false });
   }
-  spreadStops(land, sea, legs, rates, blocked);
+  spreadStops(land, sea, legs, blocked);
   const stopped = legs.filter((l) => l.stop);
-  const untaxed = legs.reduce((a, l) => a + l.points, 0) + STOP_POINTS * stopped.reduce((a, l) => a + l.call, 0);
   return {
-    cost: untaxed + STOP_POINTS * stopped.reduce((a, l) => a + l.rate * l.call, 0), untaxed,
-    stops: stopped.map((l) => l.stop), rates: stopped.map((l) => l.rate), calls: stopped.map((l) => l.call),
+    cost: legs.reduce((a, l) => a + l.points, 0) + STOP_POINTS * stopped.reduce((a, l) => a + l.call, 0),
+    stops: stopped.map((l) => l.stop), calls: stopped.map((l) => l.call), ports: stopped.map((l) => l.mode === 'sea'),
     shares: stopped.map((l) => l.shares || null),
     km: legs.reduce((a, l) => a + l.km, 0), legs,
   };
 }
 
-// A stop between two sea legs shared among the ports that would serve it for little more: each takes exp(-(its cost - the cheapest) / ROUTE_SPREAD), up to SPREAD_PORTS of them, as leg.shares [{ port, stop, rate, call, share }], the route's own port first.
-function spreadStops(land, sea, legs, rates, blocked) {
+// A stop between two sea legs shared among the ports that would serve it for little more: each takes exp(-(its cost - the cheapest) / ROUTE_SPREAD), up to SPREAD_PORTS of them, as leg.shares [{ port, stop, call, share }], the route's own port first.
+function spreadStops(land, sea, legs, blocked) {
   const P = sea.P;
   const leg = (i, j) => sailing(sea.km[i * P + j], sea.worked[i * P + j]);
   for (let n = 0; n + 1 < legs.length; n++) {
@@ -799,7 +808,7 @@ function spreadStops(land, sea, legs, rates, blocked) {
       const k = sea.quayCounty[y], c = land.ctrl[k];
       if (k <= 0 || c < 0 || blocked?.[c]) continue;
       const call = sea.factor[y] * land.warAt[k];
-      options.push({ port: y, stop: land.polities[c], rate: rates[c], call, cost: leg(a, y) + STOP_POINTS * call * (1 + rates[c]) + leg(y, b) });
+      options.push({ port: y, stop: land.polities[c], call, cost: leg(a, y) + STOP_POINTS * call + leg(y, b) });
     }
     const least = Math.min(...options.map((o) => o.cost));
     const near = options.filter((o) => o.cost - least < ROUTE_SPREAD * SPREAD_REACH).sort((p, q) => p.cost - q.cost).slice(0, SPREAD_PORTS);
@@ -807,7 +816,7 @@ function spreadStops(land, sea, legs, rates, blocked) {
     if (near.length < 2) continue;
     const weight = near.map((o) => Math.exp(-(o.cost - least) / ROUTE_SPREAD));
     const total = weight.reduce((p, q) => p + q, 0);
-    const shares = near.map((o, i) => ({ port: o.port, stop: o.stop, rate: o.rate, call: o.call, share: weight[i] / total }));
+    const shares = near.map((o, i) => ({ port: o.port, stop: o.stop, call: o.call, share: weight[i] / total }));
     shares.sort((p, q) => (p.port === x ? -1 : q.port === x ? 1 : 0));
     Object.defineProperty(legs[n], 'shares', { value: shares, enumerable: false });
   }
@@ -827,11 +836,11 @@ function spreadLines(w, route) {
 
 // The land graph, read once per memo: one market sees one set of wars.
 const LAND_KEY = '#land';
-// The cheapest open route for a seller's cargo to a buyer, hub to hub, or null; rates: the tariff each country charges on it, as [sig, Map].
-function findRoute(w, from, to, rates, memo = null, end = null) { return finish(routeSteps(w, from, to, rates, memo, end)); }
+// The cheapest open route for a seller's cargo to a buyer, hub to hub, or null.
+function findRoute(w, from, to, memo = null, end = null) { return finish(routeSteps(w, from, to, memo, end)); }
 
 // The same in steps, pausing while a tree is built. end: 'capital' to end at the buyer's capital rather than its hub.
-function* routeSteps(w, from, to, rates, memo = null, end = null) {
+function* routeSteps(w, from, to, memo = null, end = null) {
   // The sea graph brought up to date a step before the land graph.
   if (!memo?.has(LAND_KEY)) { seaGraph(w); yield; }
   const land = memo?.get(LAND_KEY) || landGraph(w);
@@ -839,33 +848,26 @@ function* routeSteps(w, from, to, rates, memo = null, end = null) {
   const sea = seaGraph(w);
   const start = hubCounty(w, land, from), target = end === 'capital' ? capitalOf(w, land, to) : hubCounty(w, land, to);
   if (start < 0 || target < 0 || from === to) return null;
-  if (start === target) return { cost: 0, untaxed: 0, stops: [], rates: [], calls: [], km: 0, legs: [] };
+  if (start === target) return { cost: 0, stops: [], calls: [], ports: [], km: 0, legs: [] };
   if ((w.polityValues?.[from]?.atWar || []).includes(to) || (w.polityValues?.[to]?.atWar || []).includes(from)) return null;
   const hostFrom = hostileTo(w, land, from, memo), hostTo = hostileTo(w, land, to, memo);
   const closed = closedSeas(w, from, to);
-  const [rateSig, rateMap] = rates;
-  const ratesOf = () => {
-    const r = new Float64Array(land.polities.length);
-    for (const [c, n] of rateMap) if (c !== from && land.countryAt.has(c)) r[land.countryAt.get(c)] = n;
-    return r;
-  };
   // A tree around the seller's enemies first; around the buyer's too where its path crosses one of them.
   const attempt = function* (around) {
     const names = [...around].filter((c) => c !== from && c !== to && land.countryAt.has(c)).sort();
-    const key = start + '|' + rateSig + '|' + names.join() + (closed ? '|' + [...closed].sort().join() : '');
+    const key = start + '|' + names.join() + (closed ? '|' + [...closed].sort().join() : '');
     let t = land.trees.get(key);
     if (!t) {
       if (land.trees.size >= TREES_HELD) land.trees.clear();
       const blocked = new Uint8Array(land.polities.length);
       for (const c of names) blocked[land.countryAt.get(c)] = 1;
-      t = yield* treeSteps(w, land, sea, start, ratesOf(), blocked, closed);
+      t = yield* treeSteps(w, land, sea, start, blocked, closed);
       treesMade++;
-      t.rates = null;
       t.blocked = blocked;
       land.trees.set(key, t);
     }
     if (t.parent[target] < 0) return null;
-    if (!t.routes.has(target)) t.routes.set(target, legsTo(w, land, sea, t, target, t.rates ||= ratesOf()));
+    if (!t.routes.has(target)) t.routes.set(target, legsTo(w, land, sea, t, target));
     return t.routes.get(target);
   };
   const first = yield* attempt(hostFrom);
@@ -1737,4 +1739,4 @@ function seaGraphStats(w) {
   return { ports: g.ports.length, legs: g.edgeTo.length, ms: Math.round(g.ms), parts: Object.fromEntries(Object.entries(g.parts || {}).map(([k, n]) => [k, Math.round(n)])) };
 }
 
-export { LANE_PULL, LANE_DETOUR, HUB_REACH_KM, hubScore, MODE_POINTS, HANDLING, RAIL_HANDLING, ROUTE_SPREAD, SPREAD_REACH, SPREAD_PORTS, spreadLines, PORT_DEVELOPMENT, LEVEL_MAX, portDevelopment, TERRAIN_COST, CLIMATE_COST, WARZONE_RESISTANCE, ARCTIC_RESISTANCE, PORT_REF, PORT_MAX, ENTREPOT, ENTREPOT_FACTOR, STEP_KM, PASSAGE_KM, EMBARGO, passage, sailing, seaLeg, portFactor, seaKm, seaGraph, seaGraphStats, landGraph, treesBuilt, capitalOf, hubCounty, hubOf, findRoute, routeSteps, routeLine, routeLineSteps, feederLine, feederSteps, routeSeaSteps, closedSeas, drawnGraphs, routesDrawable, borderPrep, seaEdgeSteps, storeKeySteps, routeStoreSteps, restoreSteps, routeStoreNew, PORT_FOLD, endPlan, portPieces, seaPairLine };
+export { LANE_PULL, LANE_DETOUR, HUB_REACH_KM, hubScore, MODE_POINTS, HANDLING, RAIL_HANDLING, ROUTE_SPREAD, SPREAD_REACH, SPREAD_PORTS, spreadLines, PORT_DEVELOPMENT, LEVEL_MAX, portDevelopment, TERRAIN_COST, CLIMATE_COST, WARZONE_RESISTANCE, ARCTIC_RESISTANCE, PORT_REF, PORT_MAX, ENTREPOT, ENTREPOT_FACTOR, ENTREPOT_DUES, holdsEntrepot, STEP_KM, PASSAGE_KM, EMBARGO, passage, sailing, seaLeg, portFactor, seaKm, seaGraph, seaGraphStats, landGraph, treesBuilt, capitalOf, hubCounty, hubOf, findRoute, routeSteps, routeLine, routeLineSteps, feederLine, feederSteps, routeSeaSteps, closedSeas, drawnGraphs, routesDrawable, borderPrep, seaEdgeSteps, storeKeySteps, routeStoreSteps, restoreSteps, routeStoreNew, PORT_FOLD, endPlan, portPieces, seaPairLine };

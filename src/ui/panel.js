@@ -2,7 +2,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const { controllerOf, membersOf, realmOf } = await import(`../world/mapdata.js${VERSION}`);
-const { compass, costWeighting, industryShares, nameOf, realmCompass } = await import(`../game/government.js${VERSION}`);
+const { compass, costWeighting, industryShares, nameOf, realmCompass, startingIdeologyOf } = await import(`../game/government.js${VERSION}`);
 const { els, state, live } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
@@ -106,8 +106,10 @@ function governmentPosition(w, id) {
   const members = membersOf(w.table, id)
     .filter((q) => g.byPolity.has(q.id))
     .map((q) => ({ gov: g.byPolity.get(q.id), population: populationOf(w, q.id) }));
-  if (members.length) return realmCompass(gov, members, g, gov.startingIdeology || null);
-  return compass(gov, g, gov.startingIdeology || null, realmAbove(w, id),
+  // Anchored on the governing ideology; a realm with none of its own anchors on its members.
+  const anchor = startingIdeologyOf(gov, g.leaders?.leaders, g.partyById || new Map());
+  if (members.length) return realmCompass(gov, members, g, anchor);
+  return compass(gov, g, anchor, realmAbove(w, id),
     industryShares(depositsOf(w, id), g), nationalShares(w, id));
 }
 

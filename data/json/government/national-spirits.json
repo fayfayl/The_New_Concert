@@ -626,7 +626,8 @@
         "politicalPower": 0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "house_of_clore"
     },
     {
       "id": "the_blueshirts",
@@ -644,7 +645,8 @@
       "permanent": false,
       "tags": [
         "paramilitaries"
-      ]
+      ],
+      "image": "the_blueshirts"
     },
     {
       "id": "l_epoque_troublante",
@@ -670,7 +672,8 @@
         "happinessPenalties": {
           "governingLeads": -1
         }
-      }
+      },
+      "image": "l_epoque_troublante"
     },
     {
       "id": "aurore_ii",
@@ -684,7 +687,8 @@
         "politicalPower": -0.2
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "aurore_ii"
     },
     {
       "id": "outdated_military_industry",
@@ -699,7 +703,8 @@
         "conversionDays": 20
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "outdated_military_industry"
     },
     {
       "id": "corrupt_bureaucracy",
@@ -720,7 +725,8 @@
         "stability": -4
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "corrupt_bureaucracy"
     },
     {
       "id": "foreign_concessions",
@@ -738,7 +744,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "foreign_concessions"
     },
     {
       "id": "ducal_estates",
@@ -762,7 +769,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "ducal_estates"
     },
     {
       "id": "death_of_franzone",
@@ -777,7 +785,8 @@
         "lawAdoptionCost": 0.3
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "death_of_franzone"
     },
     {
       "id": "squabbling_command",
@@ -792,7 +801,8 @@
         "ministerCost": 0.25
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "squabbling_command"
     },
     {
       "id": "recognised_government",
@@ -809,7 +819,8 @@
         "happiness": -5
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "recognised_government"
     },
     {
       "id": "big_tent_right",
@@ -828,7 +839,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "big_tent_right"
     },
     {
       "id": "vengeful_army",
@@ -843,7 +855,8 @@
         "stability": 4
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "vengeful_army"
     },
     {
       "id": "bitterness_of_larajevo",
@@ -860,7 +873,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "bitterness_of_larajevo"
     },
     {
       "id": "reprisals",
@@ -882,7 +896,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "reprisals"
     },
     {
       "id": "divided_left",
@@ -897,7 +912,8 @@
         "stability": -6
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "divided_left"
     },
     {
       "id": "workers_militias",
@@ -913,7 +929,8 @@
         "attack": -0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "workers_militias"
     },
     {
       "id": "requisition",
@@ -932,7 +949,8 @@
         "unrestPerDay": 0.01
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "requisition"
     },
     {
       "id": "palace_guard",
@@ -1077,8 +1095,8 @@
       "tags": []
     },
     {
-      "id": "five_nations",
-      "name": "Five Nations",
+      "id": "the_five_nations",
+      "name": "The Five Nations",
       "description": "The Jenensavezin Civil War has ended, yet our people still nurse grievances against each other, which must be addressed before they boil over again.",
       "polity": [
         "JEN"

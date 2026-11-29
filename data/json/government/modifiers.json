@@ -266,6 +266,11 @@
       "means": "the share of income a policy costs every day it runs",
       "shown": "PERCENTAGE policy upkeep"
     },
+    "justifyWarTime": {
+      "unit": "fraction",
+      "means": "the days Justify war takes and the political power it spends over them, with a claim or without one",
+      "shown": "PERCENTAGE war justification time"
+    },
     "commanderCost": {
       "unit": "fraction",
       "means": "the political power appointing a named commander to a group of units costs",

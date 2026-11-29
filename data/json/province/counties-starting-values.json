@@ -8505,17 +8505,17 @@
         2444
       ]
     },
-    "guatu_desert_1": {
+    "vatu_desert_1": {
       "rail": [
-        "guatu_desert_3",
+        "vatu_desert_3",
         "hapartuna_1"
       ],
       "fortification": 1
     },
-    "guatu_desert_3": {
+    "vatu_desert_3": {
       "rail": [
         "vanershalla_1",
-        "guatu_desert_1"
+        "vatu_desert_1"
       ]
     },
     "guildkister_1": {
@@ -9051,7 +9051,7 @@
     },
     "hapartuna_1": {
       "rail": [
-        "guatu_desert_1"
+        "vatu_desert_1"
       ]
     },
     "harjamina_3": {
@@ -26601,7 +26601,7 @@
     "vanershalla_1": {
       "rail": [
         "vanershalla_2",
-        "guatu_desert_3",
+        "vatu_desert_3",
         "east_arveland_5"
       ],
       "dockyard": true,

@@ -5,8 +5,8 @@ const { clock, everyDay, finish, governmentChanged, invalidateView, worldChanged
 const { actKey, industryKind, nameOf } = await import(`./government.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let aidRecords, colonyHolder, heldIdeology, occupiedFraction, partiesOf, spiritById;
-export function link(all) { ({ aidRecords, colonyHolder, heldIdeology, occupiedFraction, partiesOf, spiritById } = all); }
+let aidRecords, colonyHolder, governmentPosition, heldIdeology, occupiedFraction, partiesOf, spiritById;
+export function link(all) { ({ aidRecords, colonyHolder, governmentPosition, heldIdeology, occupiedFraction, partiesOf, spiritById } = all); }
 
 // A policy cancelled may be started again after this many days.
 const RESTART_DAYS = 30;
@@ -229,7 +229,12 @@ function conditionHolds(w, id, key, value, target) {
       && (target === undefined || target === null || d?.target === undefined || d?.target === target));
     case 'unprospected': return provinces.some((p) => p.owner === id
       && (w.resources?.[p.id]?.unprospected?.[target] || w.resources?.[p.id]?.unprospected?.offshore?.[target])) === value;
-    case 'economicBelow': return (heldIdeology(w, id)?.economic ?? Infinity) < value;
+    // The country's own compass position, not its ideology's point.
+    case 'economicBelow': {
+      let economic = Infinity;
+      try { economic = governmentPosition(w, id)?.position?.[0] ?? Infinity; } catch { economic = Infinity; }
+      return economic < value;
+    }
     case 'spiritTag': return spiritTags.includes(value);
     case 'targetIndustry': return industryKind(target) === value;
     case 'targetStateOwned': return (gov.stateOwned || []).includes(target) === value;

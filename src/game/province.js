@@ -2,7 +2,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const { UNOWNED, isOccupied, realmOf } = await import(`../world/mapdata.js${VERSION}`);
-const { UNALIGNED, actEffects, heldActs, dugDeposits, feltFor, industryShares, miningShare, nameOf, spreadByWeight, spreadOverProvinces, supportHappiness, urbanisation } = await import(`./government.js${VERSION}`);
+const { UNALIGNED, actEffects, driftMultiplier, heldActs, dugDeposits, feltFor, industryShares, miningShare, nameOf, spreadByWeight, spreadOverProvinces, startingIdeologyOf, supportHappiness, urbanisation } = await import(`./government.js${VERSION}`);
 const { CLOCK_EPOCH, DAY_MS, deriveOnChange, everyDay, forgetOnChange, forgetOnGovernment, live, state } = await import(`../core/core.js${VERSION}`);
 const { clamp } = await import(`../render/view.js${VERSION}`);
 
@@ -222,6 +222,14 @@ function namedDeposits(w, id, named) {
   return n;
 }
 
+// Daily support modifier; ideologySupportPerDay.<ideology> reads one entry of its map.
+const SUPPORT_KEY = 'ideologySupportPerDay';
+function spiritFigure(effects, key) {
+  if (!key.startsWith(SUPPORT_KEY + '.')) return effects?.[key];
+  const v = effects?.[SUPPORT_KEY]?.[key.slice(SUPPORT_KEY.length + 1)];
+  return typeof v === 'number' ? v : 0;
+}
+
 const spiritSpreadBy = new Map();
 forgetOnChange(() => spiritSpreadBy.clear());
 function spiritEffect(w, p, key) {
@@ -248,17 +256,18 @@ function spiritEffect(w, p, key) {
       for (const name of held) {
         const s = spiritById(w, name);
         if (!s) continue;
-        if (s.effects?.[key]) {
+        const figure = spiritFigure(s.effects, key);
+        if (figure) {
           const reach = s.exceptProvinces?.length
             ? mine.filter((q) => !s.exceptProvinces.includes(q.id))
             : mine;
-          const felt = feltFor(s, key);
+          const felt = feltFor(s, key.startsWith(SUPPORT_KEY + '.') ? SUPPORT_KEY : key);
           const over = felt?.by === 'resourceYield'
             ? reach.map((q) => ({ ...q, resourceYield: namedDeposits(w, q.id, s.effects.resourceYield) }))
             : reach;
           const spread = felt
-            ? spreadByWeight(s.effects[key], over, felt.by, felt.spread)
-            : spreadOverProvinces(s.effects[key], reach, name + '|' + key);
+            ? spreadByWeight(figure, over, felt.by, felt.spread)
+            : spreadOverProvinces(figure, reach, name + '|' + key);
           for (const [id, n] of spread) bump(id, label(s), n);
         }
         const only = s.inProvinces;
@@ -288,11 +297,31 @@ function heldIdeology(w, id) {
   return heldIdeologyBy.get(id);
 }
 
-// Province happiness from its support for the ruling ideology.
+// The ideology a polity governs by, cached per polity: its leader's party's, else the leader's own, else its startingIdeology, else the one its laws or members hold.
+const governingIdeologyBy = new Map();
+forgetOnGovernment((w, ids) => forgetTouched(governingIdeologyBy, w, ids));
+function governingIdeologyOf(w, id) {
+  const g = w.government;
+  const gov = id ? g?.byPolity?.get(id) : null;
+  const table = g?.ideologies?.ideologies;
+  if (!gov || !table) return null;
+  if (!governingIdeologyBy.has(id)) {
+    const name = startingIdeologyOf(gov, g.leaders?.leaders, g.partyById || new Map());
+    governingIdeologyBy.set(id, name ? table.find((i) => i.name === name) || null : heldIdeology(w, id));
+  }
+  return governingIdeologyBy.get(id);
+}
+
+// Drift multiplier for a polity's move between two compass points, measured from its governing ideology.
+function driftMultiplierOf(w, id, before, after, supportAtDestination = 0) {
+  return driftMultiplier(before, after, w.government?.ideologies, governingIdeologyOf(w, id)?.name, supportAtDestination);
+}
+
+// Province happiness from its support for the governing ideology.
 function ideologyHappiness(w, p) {
-  const held = heldIdeology(w, polityOf(w, p)?.id);
-  if (!held) return 0;
-  return supportHappiness(w.stats?.[p.id]?.support, held.name, w.government?.ideologies);
+  const governing = governingIdeologyOf(w, polityOf(w, p)?.id);
+  if (!governing) return 0;
+  return supportHappiness(w.stats?.[p.id]?.support, governing.name, w.government?.ideologies);
 }
 
 // Total spirit effect on a province for one modifier.
@@ -373,9 +402,9 @@ function supportFor(w, id, target) {
   return s[target] || 0;
 }
 
-// Whether a province backs its country's held ideology most.
+// Whether a province backs its country's governing ideology most.
 function governingLeads(w, p) {
-  const held = heldIdeology(w, polityOf(w, p)?.id);
+  const held = governingIdeologyOf(w, polityOf(w, p)?.id);
   const support = w.stats?.[p.id]?.support;
   if (!held || !support) return true;
   let top = null, best = -1;
@@ -421,6 +450,15 @@ function occupationGovernment(w, occupier, subject) {
 
 // Kept per holder, occupied owner and key.
 const actEffectBy = new Map();
+// Keys of actEffectBy whose spread reads province support.
+const readSupport = new Set();
+// Forgets what was worked out from province support.
+function forgetSupportReads() {
+  for (const k of readSupport) actEffectBy.delete(k);
+  readSupport.clear();
+  nationalShareBy.clear();
+  heldIdeologyBy.clear();
+}
 forgetOnGovernment((w, ids) => {
   const touched = touchedBy(w, ids);
   if (!touched) return actEffectBy.clear();
@@ -474,11 +512,13 @@ function actEffect(w, p, key) {
       if (!out.has(id)) out.set(id, []);
       out.get(id).push([name, n]);
     };
-    for (const a of actEffects(gov, w.government, key, { parent: above, scale, label, shares, movements })) {
+    const governing = governingIdeologyOf(w, holder)?.name || null;
+    for (const a of actEffects(gov, w.government, key, { parent: above, scale, label, shares, movements, governing })) {
       const over = reaches[a.from] || reaches.own;
       if (!a.felt) { for (const q of over) bump(q.id, a.label, a.figure); continue; }
       // Acts aimed at every movement skip per-province incidence.
       if (a.felt.by === 'support' && a.target === 'all') continue;
+      if (a.felt.by === 'support') readSupport.add(at);
       const by = a.felt.by === 'support'
         ? over.map((q) => ({ ...q, support: supportFor(w, q.id, a.target) }))
         : a.felt.by === 'target'
@@ -521,7 +561,7 @@ function happinessOf(w, p, stats, today) {
   for (const [name, n] of Object.entries(foodHappiness(w, p) || {})) add(name, name === 'consumer goods shortage' ? n * (live.goodsNeed?.get(p.id) ?? 1) : n);
   for (const [name, n] of spiritEffect(w, p, 'happiness')) add(name, n);
   for (const [name, n] of actEffect(w, p, 'happiness')) add(name, n);
-  const creed = heldIdeology(w, polityOf(w, p)?.id);
+  const creed = governingIdeologyOf(w, polityOf(w, p)?.id);
   add(creed ? `${demonymOf(creed)} government` : 'government', ideologyHappiness(w, p));
 
   const raw = HAPPINESS_BASE + parts.reduce((a, [, n]) => a + n, 0);
@@ -599,4 +639,4 @@ everyDay(function* (w, day) {
   if (state.selected) updateCard();
 });
 
-export { HAPPINESS_BASE, UNREST_THRESHOLD, UNREST_DECAY, UNREST_SLICE, railCache, railCacheWorld, railToCapital, railToCapitalWorld, railsReachingTheCapital, connectedOf, railShare, occupiedFraction, STRUCK_CAP, STRUCK_HAPPINESS, wearinessWeight, struckOf, provinceTraits, wearinessMean, WEARINESS_CAP, wearinessOf, unsettledShare, developmentOf, developmentPitOf, builtLevel, unlockedSlots, weighForSpread, namedDeposits, spiritSpreadBy, spiritEffect, label, heldIdeologyBy, heldIdeology, ideologyHappiness, spiritTotal, taxMultiplier, depositsBy, depositsOf, nationalShareBy, nationalShares, occupiedShare, industryAt, supportFor, governingLeads, spiritById, spiritPenalty, occupationGovernment, actEffectBy, actEffect, complianceOf, leaderParts, happinessOf, unrestHeldBy, unrestOf };
+export { HAPPINESS_BASE, UNREST_THRESHOLD, UNREST_DECAY, UNREST_SLICE, railCache, railCacheWorld, railToCapital, railToCapitalWorld, railsReachingTheCapital, connectedOf, railShare, occupiedFraction, STRUCK_CAP, STRUCK_HAPPINESS, wearinessWeight, struckOf, provinceTraits, wearinessMean, WEARINESS_CAP, wearinessOf, unsettledShare, developmentOf, developmentPitOf, builtLevel, unlockedSlots, weighForSpread, namedDeposits, spiritSpreadBy, spiritEffect, label, heldIdeologyBy, heldIdeology, governingIdeologyOf, driftMultiplierOf, ideologyHappiness, spiritTotal, taxMultiplier, depositsBy, depositsOf, nationalShareBy, nationalShares, occupiedShare, industryAt, supportFor, governingLeads, spiritById, spiritPenalty, occupationGovernment, actEffectBy, readSupport, forgetSupportReads, actEffect, complianceOf, leaderParts, happinessOf, unrestHeldBy, unrestOf };

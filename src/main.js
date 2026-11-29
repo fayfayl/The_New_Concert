@@ -6,15 +6,15 @@ const VERSION = new URL(import.meta.url).search;
 const { CACHE_FILE, applyCountyOccupation, countiesFromCache, hashInputs, seaFromCache, subsFromCache, worldFromCache } = await import(`./world/mapcache.js${VERSION}`);
 const { addRealmBlocks, attachBlockMembers, buildBorderDistance, buildCountyWorld, buildSeaWorld, buildSubWorld, buildWorld, computeLabelGeometry, indexCounties, indexProvinces, indexSea, indexSubs, normaliseCountyTable, normaliseSeaTable, normaliseSubTable, normaliseTable, toRgb } = await import(`./world/mapdata.js${VERSION}`);
 const { BUILDINGS, BUILDING_AT, mergeStats } = await import(`./world/provincestats.js${VERSION}`);
-const { UNALIGNED } = await import(`./game/government.js${VERSION}`);
-const MODULES = ['core/core', 'core/load', 'render/modes', 'render/tiles', 'render/labels', 'render/view', 'layers/cities', 'layers/resourcelayer', 'layers/routelayer', 'layers/debugdraw', 'layers/infralayer', 'layers/marks', 'ui/console', 'ui/card', 'game/clock', 'ui/select', 'ui/tooltip', 'ui/panel', 'game/province', 'ui/diplo', 'ui/tips', 'game/nation', 'game/industry', 'game/production', 'game/resources', 'game/routes', 'game/relations', 'game/treaties', 'game/acts', 'ui/readout', 'ui/menus', 'ui/choose', 'ui/hud', 'ui/scrollbars', 'ui/audio', 'ui/input'];
+const { UNALIGNED, startingIdeologyOf } = await import(`./game/government.js${VERSION}`);
+const MODULES = ['core/core', 'core/load', 'render/modes', 'render/tiles', 'render/labels', 'render/view', 'layers/cities', 'layers/resourcelayer', 'layers/routelayer', 'layers/debugdraw', 'layers/infralayer', 'layers/marks', 'ui/console', 'ui/card', 'game/clock', 'ui/select', 'ui/tooltip', 'ui/panel', 'game/province', 'game/support', 'ui/diplo', 'ui/tips', 'game/nation', 'game/industry', 'game/production', 'game/resources', 'game/routes', 'game/relations', 'game/treaties', 'game/acts', 'ui/readout', 'ui/menus', 'ui/choose', 'ui/hud', 'ui/scrollbars', 'ui/audio', 'ui/input'];
 const loaded = await Promise.all(MODULES.map((n) => import(`./${n}.js${VERSION}`)));
 const all = Object.assign({}, ...loaded);
 for (const m of loaded) m.link?.(all);
 all.wireScrollbars();
 all.wireChoose();
 all.wireHud();
-const { CLOCK_EPOCH, DAY_MS, MARKS, MARK_KINDS, MAX_SCALE, MIN_SCALE, POLITICAL_POWER_BASE, RESOURCE_KINDS, RUNDEAN_MONTHS, TICKS_PER_DAY, TICKS_PER_HOUR, applyClock, buildLabels, buildNightMask, buildResourceLines, buildTiles, changeOwners, clamp, clampPan, clock, clockDate, consoleGovSummary, consoleInfrastructure, countedLoad, dailyBooks, els, fillLoadingQuote, fitToView, frame, invalidateView, linkInternationalCities, loadBitmap, loadBytes, loadCache, loadJSON, loadPixels, markMapReady, openStartMenu, perf, politicalPowerOf, provinceTraits, runDays, setActFromConsole, setBuilding, setDoctrineFromConsole, setFactoriesFromConsole, setFormFromConsole, setFortFromConsole, setLawFromConsole, setLevelFromConsole, setLoadingNote, setLoadingProgress, setPaused, setRailFromConsole, setSpeed, setSpiritFromConsole, sfx, showStats, startParallax, state, colonyHolder, updateClockControls, updatePanel, view, wireInput, live, happinessOf, unrestOf, dailyIndustry, commandPowerOf, COMMAND_POWER_CAP, dailySupply, queueConstruction, giveDevelopmentAid, queueEquipment, queueShip, cancelQueued, queuesOf, dailyRelations, relationsBetween, nationalModifier, setTariff, setShippingTerms, tariffTable, addAgreement, bunkeringRate, routeOf, tradeEnds, seaGraphStats, buildRoutesNow, industrySteps, supplySteps } = all;
+const { CLOCK_EPOCH, DAY_MS, MARKS, MARK_KINDS, MAX_SCALE, MIN_SCALE, POLITICAL_POWER_BASE, RESOURCE_KINDS, RUNDEAN_MONTHS, TICKS_PER_DAY, TICKS_PER_HOUR, applyClock, buildLabels, buildNightMask, buildResourceLines, buildTiles, changeOwners, clamp, clampPan, clock, clockDate, consoleGovSummary, consoleInfrastructure, countedLoad, dailyBooks, els, fillLoadingQuote, fitToView, frame, invalidateView, linkInternationalCities, loadBitmap, loadBytes, loadCache, loadJSON, loadPixels, markMapReady, openStartMenu, perf, politicalPowerOf, provinceTraits, runDays, setActFromConsole, setBuilding, setDoctrineFromConsole, setFactoriesFromConsole, setFormFromConsole, setFortFromConsole, setLawFromConsole, setLevelFromConsole, setLoadingNote, setLoadingProgress, setPaused, setRailFromConsole, setSpeed, setSpiritFromConsole, sfx, showStats, startParallax, state, colonyHolder, updateClockControls, updatePanel, view, wireInput, live, happinessOf, unrestOf, dailyIndustry, commandPowerOf, COMMAND_POWER_CAP, dailySupply, queueConstruction, giveDevelopmentAid, queueEquipment, queueShip, cancelQueued, queuesOf, dailyRelations, relationsBetween, nationalModifier, setTariff, setShippingTerms, tariffTable, addAgreement, bunkeringRate, routeOf, landingRate, tariffsToday, tradeEnds, seaGraphStats, buildRoutesNow, industrySteps, supplySteps } = all;
 
 // Loads the data, builds the model, and starts the render loop.
 // Frame time the loading screen gives each slice of work, in ms.
@@ -27,8 +27,8 @@ async function init() {
   const [raw, polityRaw, pngBytes, cacheBytes, satellite, rivers, night, cities, cityIcon, capitalIcon,
     markIcons, plantIcon,
     resourceSheet, stats, startInfra, startAttitude, startSupport, polityValues,
-    startGovernment, lawTable, policyTable, decreeTable, ideologyTable, spiritTable, modifierTable,
-    actionTable, relationTable, leaderTable,
+    startGovernment, startTariffs, lawTable, policyTable, decreeTable, ideologyTable, spiritTable, modifierTable,
+    actionTable, relationTable, leaderTable, partyTable,
     startOccupation, pastWars, treaties,
     resources, constructionTable, equipmentTable, shipTable, quotes, selection, rules,
     seaRaw, seaPngBytes, countyRaw, countyValues, countyPngBytes, subPngBytes] = await Promise.all(countedLoad(0, 70, [
@@ -51,6 +51,7 @@ async function init() {
       loadJSON('./data/json/province/provinces-starting-support.json', true),
       loadJSON('./data/json/government/polities-starting-values.json', true),
       loadJSON('./data/json/government/polities-starting-government.json', true),
+      loadJSON('./data/json/government/polities-starting-tariffs.json', true),
       loadJSON('./data/json/government/laws.json', true),
       loadJSON('./data/json/government/policies.json', true),
       loadJSON('./data/json/government/decrees.json', true),
@@ -60,6 +61,7 @@ async function init() {
       loadJSON('./data/json/government/diplomatic-actions.json', true),
       loadJSON('./data/json/government/polities-relations-fixed.json', true),
       loadJSON('./data/json/government/polities-leaders.json', true),
+      loadJSON('./data/json/government/polities-parties.json', true),
       loadJSON('./data/json/government/polities-starting-occupation.json', true),
       loadJSON('./data/json/government/polities-past-wars.json', true),
       loadJSON('./data/json/government/polities-treaties.json', true),
@@ -193,11 +195,20 @@ async function init() {
       if (v && !(v.atWar ||= []).includes(b)) v.atWar.push(b);
     }
   }
+  // Each polity's starting tariffs, from their own file.
+  for (const g of startGovernment?.polities || []) {
+    const rows = startTariffs?.polities?.[g.id];
+    if (rows?.length) g.tariffs = rows; else delete g.tariffs;
+  }
+  // Every party-led polity's party carries an ideology.
+  const partyById = new Map((partyTable?.parties || []).map((p) => [p.id, p]));
+  for (const g of startGovernment?.polities || []) startingIdeologyOf(g, leaderTable?.leaders, partyById);
   world.government = startGovernment
     ? { byPolity: new Map((startGovernment.polities || []).map((g) => [g.id, g])),
         defaults: startGovernment.defaults || null,
         laws: lawTable, policies: policyTable, decrees: decreeTable, modifiers: modifierTable,
         actions: actionTable, relations: relationTable, leaders: leaderTable,
+        parties: partyTable, partyById,
         ideologies: ideologyTable, spirits: spiritTable,
         occupation: startOccupation?.occupations || null, pastWars: pastWars?.wars || [], treaties: treaties?.treaties || [] }
     : null;
@@ -443,24 +454,24 @@ async function init() {
           paid: r(t.tariffsPaid), paidTo: top(t.tariffsTo),
         },
         bunkering: {
-          spent: r(t.bunkering * raised), fuelSales: r(t.fuelSales * raised), tax: r((t.bunkering - t.fuelSales) * raised * bunkeringRate(w, tag)),
+          spent: r(t.bunkering * raised), portDues: r(t.portDues * raised), fuelSales: r(t.fuelSales * raised), tax: r((t.bunkering - t.fuelSales) * raised * bunkeringRate(w, tag)),
           fuelBurnt: { coal: Number(t.fuelBurnt.coal.toFixed(4)), oil: Number(t.fuelBurnt.oil.toFixed(4)) },
         },
         shipping: { paid: r(t.shipping), paidTo: top(t.shippingTo) },
       };
     },
-    // The route a seller's good takes to a buyer, hub to hub: each leg by mode with its km and stop, the route's cost in points, and the provinces yesterday's goods were drawn from and to.
+    // The route a seller's good takes to a buyer, hub to hub: each leg by mode with its km and stop, the route's cost in points, the buyer's tariff on landing, and the provinces yesterday's goods were drawn from and to.
     route: (from, to, kind = 'coal') => {
       const w = state.world;
       for (const t of [from, to]) if (!w?.table?.polityById?.has(t)) throw new Error(`no polity "${t}"`);
-      const x = routeOf(w, from, to, kind);
+      const x = routeOf(w, from, to);
       if (!x) return null;
       const name = (id) => (id ? w.byId.get(id)?.name || id : 'capital');
       const n = (v) => Math.round(v);
       const ends = (id, selling) => tradeEnds(live.lastSupply.get(id), kind, selling).slice(0, 5).map(([p, s]) => `${name(p)} ${Math.round(s * 100)}%`);
       return {
-        cost: n(x.cost), untaxed: n(x.untaxed), km: n(x.km),
-        stops: x.stops.map((s, i) => s + (x.rates[i] ? ` at ${Math.round(x.rates[i] * 100)}%` : '')),
+        cost: n(x.cost), km: n(x.km), landingTariff: `${Math.round(landingRate(w, tariffsToday(w), from, to, kind) * 100)}%`,
+        stops: x.stops,
         legs: x.legs.map((l) => `${l.mode} ${name(l.from)} to ${name(l.to)}, ${n(l.km)} km${l.stop ? ', stop in ' + l.stop : ''}`),
         drawnFrom: ends(from, true), drawnTo: ends(to, false),
       };
@@ -561,7 +572,7 @@ async function init() {
       return {
         stored: r(w.polityValues?.[tag]?.treasury),
         perDay: r(b.net),
-        revenue: { tax: r(b.tax), tariffs: r(b.tariffs), fuelSales: r(b.fuelSales), bunkeringTax: r(b.bunkeringTax), fromRealmMembers: r(b.realmIn), fromColonies: r(b.colonialIn), reparations: r(b.reparationsIn), rent: r(b.rentIn), stateAgreements: r(b.agreementsIn), total: r(b.revenue) },
+        revenue: { tax: r(b.tax), tariffs: r(b.tariffs), portDues: r(b.portDues), fuelSales: r(b.fuelSales), bunkeringTax: r(b.bunkeringTax), fromRealmMembers: r(b.realmIn), fromColonies: r(b.colonialIn), reparations: r(b.reparationsIn), rent: r(b.rentIn), stateAgreements: r(b.agreementsIn), total: r(b.revenue) },
         expenditure: { toRealm: r(b.realmOut), toHolder: r(b.colonialOut), rail: r(b.rail), maintenance: r(b.maintenance), occupation: r(b.occupation), policies: r(b.policies), interest: r(b.interest), construction: r(b.construction), production: r(b.production), fleet: r(b.fleet), storage: r(b.storage), stateIndustry: r(b.stateIndustry), reparations: r(b.reparations), rent: r(b.rent), stateAgreements: r(b.agreements), shipping: r(b.shipping), total: r(b.expenditure) },
         colonyOf: colonyHolder(w, tag),
       };

@@ -6,6 +6,7 @@
  *   node --max-old-space-size=6144 test/trade.mjs
  */
 
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { install, fire } from './dom-shim.mjs';
@@ -58,13 +59,33 @@ expect(`hostile pairs at the ceiling (of ${hostile.length})`, atCeiling.length, 
 const tariffTerms = Object.values(w.relationHistory || {}).flatMap((bag) => Object.keys(bag).filter((k) => k.startsWith(rel.TARIFF_LABEL)));
 expect('tariff terms in relations history on day 0', tariffTerms.length, 0);
 expect('tariff terms in the views on day 0', [...live.lastRelations.values()].filter((x) => x?.parts?.some(([l]) => String(l).startsWith(rel.TARIFF_LABEL))).length, 0);
-// 30 days on: -1 per 10% of the highest rate, on a pair outside any realm.
+// 30 days on: -1 per 10% a rate sits above the levier's usual rate, on a pair outside any realm.
 const saved = structuredClone(w.relationHistory || {});
-const [LEVIER, TAXED] = atCeiling.find(([a, b]) => rel.voiceOf(w, a) === a && rel.voiceOf(w, b) === b && !govIds.some((c) => c !== a && rel.voiceOf(w, c) === a));
-const top = res.highestTariffs(w).find(([by, t]) => by === LEVIER && t === TAXED)[2];
+const [LEVIER, TAXED, over] = res.tariffExcess(w).find(([a, b]) => rel.voiceOf(w, a) === a && rel.voiceOf(w, b) === b && !govIds.some((c) => c !== a && rel.voiceOf(w, c) === a));
+// The levier's usual rate on resources, worked out here over every foreign polity outside its bloc.
+const outside = govIds.filter((t) => t !== LEVIER && res.blocOf(w, t) !== res.blocOf(w, LEVIER));
+const sampleOf = { resources: 'coal', equipment: 'infantryEquipment', consumerGoods: 'consumerGoods' };
+const usualOf = Object.fromEntries(Object.entries(sampleOf).map(([c, k]) => [c, res.median(outside.map((t) => res.tariffRate(w, index.get(LEVIER), t, k)))]));
+expect(`${LEVIER}'s usual rate on resources, the median over ${outside.length} polities`, res.tariffExcessOf(w, LEVIER, index.get(LEVIER)).medians.resources, usualOf.resources);
+expect(`${LEVIER}'s excess on ${TAXED}, the most its rate sits over the usual in any class`, over, Math.max(...Object.entries(sampleOf).map(([c, k]) => res.tariffRate(w, index.get(LEVIER), TAXED, k) - usualOf[c])));
 for (let i = 0; i < 30; i++) rel.growHistory(w);
-expect(`${TAXED} view of ${LEVIER} after 30 days at ${top * 100}%`, w.relationHistory[TAXED + '>' + LEVIER]?.[rel.TARIFF_LABEL + (P(LEVIER).short || LEVIER)], -top * 10);
+expect(`${TAXED} view of ${LEVIER} after 30 days at ${Math.round(over * 100)} points over its usual rate`, w.relationHistory[TAXED + '>' + LEVIER]?.[rel.TARIFF_LABEL + (P(LEVIER).short || LEVIER)], -over * 10);
 w.relationHistory = saved;
+// A levier's usual rate leaves out its own bloc, and its bloc partners are never penalised.
+const BLOCKY = govIds.find((id) => govIds.filter((t) => t !== id && res.blocOf(w, t) === res.blocOf(w, id)).length >= 2);
+const partners = govIds.filter((t) => t !== BLOCKY && res.blocOf(w, t) === res.blocOf(w, BLOCKY));
+const flatTable = (extra) => ({ ceilings: { resources: 1, equipment: 1, consumerGoods: 1 }, rates: new Map([['all|all', 0.05], ...extra]) });
+const partnersFree = res.tariffExcessOf(w, BLOCKY, flatTable(partners.map((t) => [t + '|all', 0])));
+const partnersTaxed = res.tariffExcessOf(w, BLOCKY, flatTable(partners.map((t) => [t + '|all', 0.5])));
+expect(`${BLOCKY}'s usual rate with its ${partners.length} bloc partners charged 0`, partnersFree.medians.resources, 0.05);
+expect(`${BLOCKY}'s usual rate with its bloc partners charged 50%`, partnersTaxed.medians.resources, 0.05);
+expect(`${BLOCKY}'s bloc partners charged 50% penalised`, partnersTaxed.rows.filter(([, t]) => partners.includes(t)).length, 0);
+expect(`${BLOCKY}'s uniform 5% on everyone else penalised`, partnersFree.rows.length, 0);
+// Among only its partners and one outsider, the partners at 50% would set the median if counted.
+const OUTSIDER = govIds.find((t) => t !== BLOCKY && res.blocOf(w, t) !== res.blocOf(w, BLOCKY));
+const few = res.tariffExcessOf(w, BLOCKY, flatTable(partners.map((t) => [t + '|all', 0.5])), [BLOCKY, ...partners, OUTSIDER]);
+expect(`${BLOCKY}'s usual rate among ${partners.length} partners at 50% and ${OUTSIDER} at 5%`, few.medians.resources, 0.05);
+expect(`${OUTSIDER} at the usual rate penalised`, few.rows.length, 0);
 
 // A polity under a trade law whose terms are the law's own figures.
 const lawOf = (id) => nation.lawsFor(w, id).trade;
@@ -139,7 +160,7 @@ expect('coal bought from a country viewed at -100', m.trade.get(FREE).from.coal?
 expect('coal bought from the small seller instead', bought(m, FREE, 'coal'), 1);
 
 // Relations scale what a buyer counts landing a seller's cargo as costing: -50 doubles it, +100 halves it; the seller cheapest to land sells the most.
-const landed = (seller, buyer, relations, index = new Map()) => res.landedCost(res.routeOf(w, seller, buyer, 'coal', index), relations, res.GOODS_VALUE.coal);
+const landed = (seller, buyer, relations, index = new Map()) => res.landedCost(res.routeOf(w, seller, buyer), relations, res.GOODS_VALUE.coal, res.landingRate(w, index, seller, buyer, 'coal'));
 // What a buyer bought of coal from a seller.
 const from = (m, buyer, seller) => m.trade.get(buyer).from.coal?.[seller] ?? 0;
 view(FREE, EXPORT, -50);
@@ -155,7 +176,7 @@ view(FREE, FREE2, 0);
 
 // Short worldwide: the buyer cheapest to land at is served first, the other takes what is left.
 m = market({ [EXPORT]: { yields: { coal: 5 }, demand: { iron: 5 } }, [LIMITED]: { demand: { iron: 5 } }, [FREE]: { yields: { iron: 5 } } });
-const ironTo = (buyer) => res.landedCost(res.routeOf(w, FREE, buyer, 'iron', new Map()), 0, res.GOODS_VALUE.iron);
+const ironTo = (buyer) => res.landedCost(res.routeOf(w, FREE, buyer), 0, res.GOODS_VALUE.iron);
 first = ironTo(EXPORT) <= ironTo(LIMITED) ? EXPORT : LIMITED;
 expect('the buyer cheapest to land at is served first', bought(m, first, 'iron'), Math.min(5, 5 * Math.min(1, res.tradeTermsOf(w, first).fill)));
 expect('all the iron is sold', bought(m, EXPORT, 'iron') + bought(m, LIMITED, 'iron'), 5);
@@ -168,19 +189,45 @@ const taxed = (bags, index, kinds = ['coal']) => {
   x.run(kinds);
   return x;
 };
-const route = res.routeOf(w, EXPORT, FREE, 'coal', charging(FREE, EXPORT, 'coal', 0.25));
+const route = res.routeOf(w, EXPORT, FREE);
 // Stops a route makes in a country.
 const stopsIn = (r, id) => r.stops.filter((c) => c === id).length;
-// A stop's call costs more at a small port, so the tariff there does too.
-const callsIn = (r, id) => r.stops.reduce((a, c, i) => a + (c === id ? r.calls[i] : 0), 0);
-expect('route cost: 25% at each stop in the buyer, by its port', route.cost - route.untaxed, 800 * 0.25 * callsIn(route, FREE));
-// Landed cost: the value with the tariffs along the route, and the shipping at POINT_DOLLARS a point, over 1 plus relations/100.
-expect('landed cost at 0 relations: value with tariffs, and shipping', res.landedCost(route, 0, 1000), 1000 * (1 + route.rates.reduce((a, n) => a + n, 0)) + route.untaxed * res.POINT_DOLLARS);
-const flat = { cost: 1000, untaxed: 1000, rates: [0] };
+// Route cost: the legs and 800 a call, no tariff in it.
+expect('route cost: shipping only, 800 a call', route.cost, route.legs.reduce((a, l) => a + l.points, 0) + 800 * route.calls.reduce((a, n) => a + n, 0));
+// The buyer's rate on landing: its entry on the seller's good, none on another seller's, none from a third country, none at home.
+expect("landing rate: the buyer's 25% on the seller's coal", res.landingRate(w, charging(FREE, EXPORT, 'coal', 0.25), EXPORT, FREE, 'coal'), 0.25);
+expect('landing rate: none on another seller', res.landingRate(w, charging(FREE, EXPORT, 'coal', 0.25), FREE2, FREE, 'coal'), 0);
+expect('landing rate: none charged by a transit country', res.landingRate(w, charging(FREE2, EXPORT, 'coal', 0.25), EXPORT, FREE, 'coal'), 0);
+expect('landing rate: none at home', res.landingRate(w, charging(FREE, FREE, 'coal', 0.25), FREE, FREE, 'coal'), 0);
+// Landed cost: the value with the buyer's tariff, and the shipping at POINT_DOLLARS a point, over 1 plus relations/100.
+expect('landed cost at 0 relations: value with the tariff, and shipping', res.landedCost(route, 0, 1000, 0.25), 1000 * 1.25 + route.cost * res.POINT_DOLLARS);
+const flat = { cost: 1000 };
 expect('shipping 1000 points costs $100', res.landedCost(flat, 0, 0), 100);
 expect('+100 relations halves the landed cost', res.landedCost(flat, 100, 900), 500);
 expect('-50 relations doubles the landed cost', res.landedCost(flat, -50, 900), 2000);
-expect('10% and 15% at two stops charge 25% on the value', res.landedCost({ ...flat, rates: [0.1, 0.15] }, 0, 1000), 1350);
+expect('a 25% landing rate charges 25% on the value', res.landedCost(flat, 0, 1000, 0.25), 1350);
+// Gold is duty-free: no rate on it from a gold entry, a class or everything, and no tariff booked on it.
+const golden = new Map([[FREE, { ceilings: { resources: 1, equipment: 1, consumerGoods: 1 }, rates: new Map([[EXPORT + '|gold', 0.5], ['all|resources', 0.5], ['all|all', 0.5]]) }]]);
+expect('gold: no landing rate whatever the table holds', res.landingRate(w, golden, EXPORT, FREE, 'gold'), 0);
+expect('gold: the same table charges coal', res.landingRate(w, golden, EXPORT, FREE, 'coal'), 0.5);
+m = taxed({ [EXPORT]: { yields: { gold: 10 } }, [FREE]: { demand: { gold: 1 } } }, golden, ['gold']);
+expect('gold: bought under a 50% table', Number(bought(m, FREE, 'gold') > 0), 1);
+expect('gold: no tariff earned on it', m.trade.get(FREE).tariffs, 0);
+expect('gold: no tariff paid on it', m.trade.get(EXPORT).tariffsPaid, 0);
+// Arms at customs: an item's money and its materials at their value, a later generation as production costs it.
+const itemOf = (id) => w.production.equipment.items.find((x) => x.id === id);
+const worth = (id, g) => {
+  const it = itemOf(id), r = w.production.equipment.costPerGeneration, k = Math.ceil(it.points * r ** (g - 1)) / it.points;
+  return it.money * r ** (g - 1) + Object.entries(it.materials).reduce((a, [x, n]) => a + n * k * res.GOODS_VALUE[x], 0);
+};
+expect('infantry equipment at customs, Gen I', res.customsValue(w, 'infantryEquipment'), 2965);
+expect('artillery at customs, Gen I', res.customsValue(w, 'artillery:1'), 12125);
+expect('light tank at customs, Gen I', res.customsValue(w, 'lightTank'), 75915);
+expect('medium tank at customs, Gen I', res.customsValue(w, 'mediumTank:1'), 151010);
+expect('strategic bomber at customs, Gen I', res.customsValue(w, 'strategicBomber'), 235570);
+expect('light tank at customs, Gen II', res.customsValue(w, 'lightTank:2'), worth('lightTank', 2));
+expect('infantry equipment at customs, Gen III', res.customsValue(w, 'infantryEquipment:3'), worth('infantryEquipment', 3));
+expect('coal at customs is its value', res.customsValue(w, 'coal'), res.GOODS_VALUE.coal);
 expect('gold is worth more than coal a unit', Number(res.GOODS_VALUE.gold > res.GOODS_VALUE.coal), 1);
 // Sellers within SHARE_BAND of the cheapest share the order.
 m = taxed({ [FREE]: { yields: { gold: 10 } }, [FREE2]: { yields: { gold: 10 } }, [EXPORT]: { demand: { gold: 4 } } }, new Map(), ['gold']);
@@ -207,10 +254,11 @@ expect('a buyer needing under MIN_LOT still buys it', bought(m, EXPORT, 'coal'),
 expect('and from one seller', Object.keys(m.trade.get(EXPORT).from.coal || {}).length, 1);
 m = taxed({ [FREE]: { yields: { coal: 10 } }, [FREE2]: { yields: { coal: 10 } }, [EXPORT]: { demand: { coal: 0.25 } } }, new Map());
 expect('no sale under MIN_LOT to a buyer needing more', Object.values(m.trade.get(EXPORT).from.coal || {}).filter((n) => n < res.MIN_LOT - 1e-9).length, 0);
-// Revenue at each stop in the buyer: 80 x rate x units.
+// Revenue once, at the buyer's landing: rate x value x units.
 m = taxed({ [EXPORT]: { yields: { coal: 100 } }, [FREE]: { demand: { coal: 10 } } }, charging(FREE, EXPORT, 'coal', 0.25));
-expect('tariff earned on 12 coal at 25%', m.trade.get(FREE).tariffs, 80 * 0.25 * 12 * stopsIn(route, FREE));
-expect('tariff paid by the seller', m.trade.get(EXPORT).tariffsPaid, 80 * 0.25 * 12 * stopsIn(route, FREE));
+expect('tariff earned on 12 coal at 25%', m.trade.get(FREE).tariffs, 0.25 * res.GOODS_VALUE.coal * 12);
+expect('tariff paid by the seller', m.trade.get(EXPORT).tariffsPaid, 0.25 * res.GOODS_VALUE.coal * 12);
+expect('tariff booked against the seller', m.trade.get(FREE).with[EXPORT]?.tariffs ?? 0, 0.25 * res.GOODS_VALUE.coal * 12);
 expect('tariff on another good', taxed({ [EXPORT]: { yields: { iron: 100 } }, [FREE]: { demand: { iron: 10 } } }, charging(FREE, EXPORT, 'coal', 0.25), ['iron']).trade.get(FREE).tariffs, 0);
 // The narrowest entry stands: a country before every country, a good before its class.
 const wide = { ceilings: { resources: 1, equipment: 1, consumerGoods: 1 }, rates: new Map([['all|all', 0.05], [`all|oil`, 0.2], [`${EXPORT}|resources`, 0]]) };
@@ -218,6 +266,36 @@ expect('every country, oil', res.tariffRate(w, wide, FREE2, 'oil'), 0.2);
 expect('every country, iron', res.tariffRate(w, wide, FREE2, 'iron'), 0.05);
 expect('one country, oil', res.tariffRate(w, wide, EXPORT, 'oil'), 0);
 expect('one country, consumer goods', res.tariffRate(w, wide, EXPORT, 'consumerGoods'), 0.05);
+
+// The starting tables within the ceilings: every row in the file at most its country's highest ceiling, and every class charged at most its own.
+{
+  const file = JSON.parse(fs.readFileSync(path.join(root, 'data/json/government/polities-starting-tariffs.json'), 'utf8'));
+  const index = res.tariffsToday(w);
+  const samples = { resources: 'coal', equipment: 'infantryEquipment', consumerGoods: 'consumerGoods' };
+  let rows = 0, over = 0, overCharged = 0;
+  // Every polity in the file has a government, and its rows are what the game loaded.
+  expect('tariff file polities without a government', Object.keys(file.polities).filter((id) => !w.government.byPolity.has(id)).length, 0);
+  expect('tariff file rows loaded onto the governments', Object.values(file.polities).reduce((a, l) => a + l.length, 0), [...w.government.byPolity.values()].reduce((a, g) => a + (g.tariffs?.length || 0), 0));
+  for (const p of Object.entries(file.polities).map(([id, tariffs]) => ({ id, tariffs }))) {
+    if (!p.tariffs?.length || !w.government.byPolity.has(p.id)) continue;
+    const ceilings = res.tariffCeilings(w, p.id), top = Math.max(...Object.values(ceilings));
+    for (const x of p.tariffs) {
+      rows++;
+      if (x.rate > (x.product === 'all' ? top : ceilings[res.productClass(w, x.product)] ?? top) + 1e-9) over++;
+      for (const [cls, good] of Object.entries(samples)) {
+        if (res.tariffRate(w, index.get(p.id), x.target, good) > ceilings[cls] + 1e-9) overCharged++;
+      }
+    }
+  }
+  console.log(`  starting tables: ${rows} rows`);
+  expect('starting rows over their ceiling', over, 0);
+  expect('starting rows charging a class over its ceiling', overCharged, 0);
+}
+// An 'all' row is charged at most each class's ceiling.
+const capped = { ceilings: { resources: 0.1, equipment: 0.25, consumerGoods: 0 }, rates: new Map([['all|all', 0.25]]) };
+expect("25% on 'all' charges coal at the 10% resources ceiling", res.tariffRate(w, capped, FREE, 'coal'), 0.1);
+expect("25% on 'all' charges equipment at its 25%", res.tariffRate(w, capped, FREE, 'infantryEquipment'), 0.25);
+expect("25% on 'all' charges nothing on consumer goods under a 0 ceiling", res.tariffRate(w, capped, FREE, 'consumerGoods'), 0);
 
 // Ceilings: the law's, or a spirit's per class.
 const restore = new Map([FREE, EXPORT, CLOSED, 'EPT'].map((id) => [id, { laws: { ...w.government.byPolity.get(id).laws }, tariffs: w.government.byPolity.get(id).tariffs }]));
@@ -239,6 +317,10 @@ throws('El Puerto 5% on oil refused', () => game.setTariff('EPT', 'all', 'oil', 
 game.setTariff('EPT', 'all', 'all', 0.1);
 expect('El Puerto 10% on everything charges oil', res.tariffRate(w, res.tariffsToday(w).get('EPT'), FREE, 'oil'), 0);
 expect('El Puerto 10% on everything charges equipment', res.tariffRate(w, res.tariffsToday(w).get('EPT'), FREE, 'infantryEquipment'), 0.1);
+throws('a tariff on gold refused', () => game.setTariff(EXPORT, 'all', 'gold', 0.1));
+game.setTariff(EXPORT, 'all', 'all', 0.25);
+expect('25% on everything charges no gold', res.tariffRate(w, res.tariffsToday(w).get(EXPORT), FREE, 'gold'), 0);
+game.setTariff(EXPORT, 'all', 'all', 0);
 game.setTariff(EXPORT, 'all', 'coal', 0.25);
 expect('export focus 25% on coal', game.tariffs(EXPORT).rates[0].rate, 0.25);
 game.setLaw(EXPORT, 'trade', 'Free trade');
@@ -252,6 +334,14 @@ game.setTariff(CLOSED, FREE, 'coal', 0.5);
 expect('closed economy taxing one country', game.tariffs(CLOSED).rates.find((x) => x.target === FREE)?.rate, 0.5);
 game.setLaw(CLOSED, 'trade', 'Limited exports');
 expect('opened, the one-country rate kept', game.tariffs(CLOSED).rates.length, 1);
+// A law with a lower ceiling clamps the rates held, an 'all' row with them.
+game.setTariff(CLOSED, 'all', 'all', 0.5);
+game.setLaw(CLOSED, 'trade', 'Free trade');
+expect("down to free trade: the 'all' row held at 10%", game.tariffs(CLOSED).rates.find((x) => x.target === 'all' && x.product === 'all')?.rate, 0.1);
+expect('down to free trade: the one-country row held at 10%', game.tariffs(CLOSED).rates.find((x) => x.target === FREE)?.rate, 0.1);
+expect('down to free trade: coal charged at 10%', res.tariffRate(w, res.tariffsToday(w).get(CLOSED), FREE2, 'coal'), 0.1);
+game.setTariff(CLOSED, 'all', 'all', 0);
+game.setLaw(CLOSED, 'trade', 'Limited exports');
 game.setTariff(FREE, 'all', 'coal', 0.1);
 game.setTariff(FREE, 'all', 'coal', 0);
 expect('a rate lifted to 0 leaves the table', game.tariffs(FREE).rates.length, 0);
@@ -277,7 +367,7 @@ b0 = ledger(COLONY, 0); b1 = ledger(COLONY, 1000);
 if (COLONY) expect(`colony ${COLONY} remits its tariffs at the colonial share`, b1.colonialOut - b0.colonialOut, 1000 * income(COLONY) * nation.COLONIAL_SHARE * (1 + nation.nationalModifier(w, nation.colonyHolder(w, COLONY), 'revenueFromColonies')));
 
 // Bunkering at each stop in the buyer: $80 a unit, the state's share by what it owns of coal and oil.
-const plainRoute = res.routeOf(w, EXPORT, FREE, 'coal', new Map());
+const plainRoute = res.routeOf(w, EXPORT, FREE);
 const calls = stopsIn(plainRoute, FREE);
 const stops = (bags, owned, kinds = ['coal']) => {
   const g = w.government.byPolity.get(FREE), was = g.stateOwned;
@@ -337,24 +427,32 @@ live.lastSupply.set(FREE, yesterday);
 expect('coal demand from 1,000 units landed yesterday', fuelledDay.coal - (plainDay.coal || 0), 7);
 expect('oil demand from 1,000 units landed yesterday', fuelledDay.oil - (plainDay.oil || 0), 3);
 
-// Relations: -1 a month per 10% of the highest rate, in every taxed country's view, fading once lifted.
+// Relations: -1 a month per 10% a rate sits above the levier's usual rate, in the taxed country's view, to -30, fading once lifted.
 // Every other table set aside for these cases.
 const setAside = new Map([...w.government.byPolity].filter(([id, g]) => id !== FREE && g.tariffs).map(([id, g]) => [id, g.tariffs]));
 for (const id of setAside.keys()) delete w.government.byPolity.get(id).tariffs;
 worldChanged();
 game.setLaw(FREE, 'trade', 'Export focus');
-game.setTariff(FREE, 'all', 'iron', 0.25);
-game.setTariff(FREE, 'all', 'coal', 0.1);
 const short = w.table.polityById.get(FREE).short || FREE;
 const grudge = (id) => w.relationHistory?.[rel.voicedKey(w, id, FREE)]?.['tariffs by ' + short] ?? 0;
 const before = [EXPORT, LIMITED].map(grudge);
+// A uniform rate on everyone offends nobody.
+game.setTariff(FREE, 'all', 'all', 0.05);
 for (let i = 0; i < 30; i++) rel.growHistory(w);
-expect(`${EXPORT} view of ${FREE} after 30 days at 25%`, grudge(EXPORT) - before[0], -2.5);
-expect(`${LIMITED} view of ${FREE} after 30 days at 25%`, grudge(LIMITED) - before[1], -2.5);
-for (let i = 0; i < 2000; i++) rel.growHistory(w);
-expect('capped', grudge(EXPORT), rel.TARIFF_CAP);
-game.setTariff(FREE, 'all', 'iron', 0);
-game.setTariff(FREE, 'all', 'coal', 0);
+expect(`a uniform 5%: ${EXPORT}'s view of ${FREE} after 30 days`, grudge(EXPORT) - before[0], 0);
+expect(`a uniform 5%: ${LIMITED}'s view of ${FREE} after 30 days`, grudge(LIMITED) - before[1], 0);
+// One country 20 points over the usual rate: -2 a month, -30 after 15 months.
+game.setTariff(FREE, EXPORT, 'all', 0.25);
+expect(`${EXPORT}'s view of ${FREE} before the 25%`, grudge(EXPORT), 0);
+for (let i = 0; i < 30; i++) rel.growHistory(w);
+expect(`${EXPORT} at 20 points over the usual rate, after 30 days`, grudge(EXPORT), -2);
+expect(`${LIMITED} at the usual rate, after 30 days`, grudge(LIMITED) - before[1], 0);
+for (let i = 30; i < 449; i++) rel.growHistory(w);
+expect(`${EXPORT} short of the cap after 449 days`, Number(grudge(EXPORT) > rel.TARIFF_CAP + 1e-6), 1);
+rel.growHistory(w);
+expect(`${EXPORT} capped after 450 days, 15 months`, grudge(EXPORT), rel.TARIFF_CAP);
+game.setTariff(FREE, EXPORT, 'all', 0);
+game.setTariff(FREE, 'all', 'all', 0);
 for (let i = 0; i < 365; i++) rel.growHistory(w);
 expect('a year after lifting, 10 has faded', grudge(EXPORT), rel.TARIFF_CAP + 10);
 
@@ -371,8 +469,34 @@ const isPort = (id) => sea.portAt[w.byId.get(id).index] >= 0;
 const holder = (id) => { const p = w.byId.get(id); return p.occupier || p.owner; };
 console.log(`  sea graph: ${sea.ports.length} ports, ${sea.edgeTo.length} legs, built in ${Math.round(sea.ms)}ms`);
 
+// Port dues: an entrepot holder's state takes ENTREPOT_DUES of what each unit spends at a call at its ports; no other country takes any.
+const ENT = govIds.find((id) => routes.holdsEntrepot(w, id));
+expect(`${ENT} holds an entrepot spirit, with dues in its terms`, res.tradeTermsOf(w, ENT).dues, routes.ENTREPOT_DUES);
+expect(`${FREE} holds none, and takes no dues`, res.tradeTermsOf(w, FREE).dues, 0);
+{
+  // Units a route puts in at a country, at its port calls or at every stop.
+  const putIn = (r, id, portsOnly) => r.stops.reduce((a, c, i) => a + (portsOnly && !(r.shares?.[i] || r.ports[i]) ? 0
+    : (r.shares?.[i] || [{ stop: c, share: 1 }]).filter((x) => x.stop === id).reduce((p, x) => p + x.share, 0)), 0);
+  const SELL = govIds.find((id) => id !== ENT && !routes.holdsEntrepot(w, id) && putIn(res.routeOf(w, id, ENT) || { stops: [] }, ENT, true) > 0);
+  const r = res.routeOf(w, SELL, ENT);
+  const tr = new Map();
+  res.bookStops(w, tr, r, 10, SELL, 'coal', null, null, ENT, 0);
+  const atPorts = 80 * 10 * putIn(r, ENT, true);
+  console.log(`  dues: ${SELL} to ${ENT}, stops ${r.stops.join(' ')}`);
+  expect(`${ENT} takes its share of what 10 coal from ${SELL} spend at its port calls`, tr.get(ENT).portDues, routes.ENTREPOT_DUES * atPorts);
+  expect(`${ENT}'s bunkering is the rest of what they spend there`, tr.get(ENT).bunkering, 80 * 10 * putIn(r, ENT, false) - routes.ENTREPOT_DUES * atPorts);
+  expect('dues at stops of countries holding no entrepot', [...tr].filter(([id, t]) => !routes.holdsEntrepot(w, id) && t.portDues).length, 0);
+  // In the books: raised by trade income, and in the revenue.
+  const was = live.lastSupply.get(ENT);
+  const withDues = (n) => { live.lastSupply.set(ENT, { ...(was || {}), trade: { ...(was?.trade || {}), portDues: n } }); return nation.dailyBooks(w, 0).get(ENT); };
+  const d0 = withDues(0), d1 = withDues(1000);
+  if (was) live.lastSupply.set(ENT, was); else live.lastSupply.delete(ENT);
+  expect('port dues booked, raised by trade income', d1.portDues - d0.portDues, 1000 * income(ENT));
+  expect('port dues in the revenue', d1.revenue - d0.revenue, 1000 * income(ENT));
+}
+
 // Two coastal countries trade by sea, putting into ports.
-const far = res.routeOf(w, 'TVC', 'SAN', 'coal', new Map());
+const far = res.routeOf(w, 'TVC', 'SAN');
 const sails = far.legs.filter((l) => l.mode === 'sea');
 console.log(`  TVC to SAN: ${Math.round(far.km)} km, cost ${Math.round(far.cost)}, stops ${far.stops.join(' ')}`);
 expect('TVC to SAN goes by sea', Number(sails.length > 0), 1);
@@ -396,41 +520,38 @@ expect('the route found is no dearer than that breaking', Number(sailCost <= bro
 // A country with no port trades overland, crossing borders.
 const land = routes.landGraph(w);
 const portless = govIds.filter((id) => land.countryAt.has(id) && w.table.provinces.some((p) => p.owner === id) && !w.table.provinces.some((p) => p.owner === id && isPort(p.id)));
-const INLAND = portless.find((id) => res.routeOf(w, id, 'SAN', 'coal', new Map()));
-const inland = res.routeOf(w, INLAND, 'SAN', 'coal', new Map());
+const INLAND = portless.find((id) => res.routeOf(w, id, 'SAN'));
+const inland = res.routeOf(w, INLAND, 'SAN');
 console.log(`  landlocked ${INLAND} to SAN: ${inland.legs.map((l) => l.mode + (l.stop ? '>' + l.stop : '')).join(' ')}`);
 expect(`${INLAND} leaves by land`, Number(inland.legs[0].mode !== 'sea'), 1);
 expect(`${INLAND}'s first stop is a border crossing`, Number(inland.legs.find((l) => l.stop)?.mode !== 'sea'), 1);
-const NEXT = [...w.adjacency.get(w.table.provinces.find((p) => p.owner === INLAND).id)].map(holder).find((c) => c !== INLAND && land.countryAt.has(c) && res.routeOf(w, INLAND, c, 'coal', new Map()));
+const NEXT = [...w.adjacency.get(w.table.provinces.find((p) => p.owner === INLAND).id)].map(holder).find((c) => c !== INLAND && land.countryAt.has(c) && res.routeOf(w, INLAND, c));
 if (NEXT) {
-  const near = res.routeOf(w, INLAND, NEXT, 'coal', new Map());
+  const near = res.routeOf(w, INLAND, NEXT);
   expect(`${INLAND} to its neighbour ${NEXT} by land only`, near.legs.filter((l) => l.mode === 'sea').length, 0);
   expect(`${INLAND} to ${NEXT} stops at the border`, Number(near.stops.length >= 1 && near.stops.at(-1) === NEXT), 1);
 }
 
-// A transit country's tariff applies at its stops and moves the route's cost; bunkering lands there.
+// A transit country charges no tariff and leaves the route as it was; bunkering lands there.
 const offering = [FREE, FREE2, EXPORT, LIMITED];
 let S, B, T, base;
 for (const a of offering) for (const b of offering) {
   if (S || a === b) continue;
-  const r = res.routeOf(w, a, b, 'coal', new Map());
+  const r = res.routeOf(w, a, b);
   const t = r?.stops.find((c) => c !== a && c !== b);
   if (t) { S = a; B = b; T = t; base = r; }
 }
 console.log(`  transit: ${S} to ${B} stops in ${T} (${stopsIn(base, T)} times): ${base.stops.join(' ')}`);
-const withTariff = res.routeOf(w, S, B, 'coal', charging(T, S, 'coal', 0.1));
-expect(`${T}'s 10% raises the route's cost`, Number(withTariff.cost > base.cost), 1);
-expect(`${T}'s 10% costs at most 80 points a stop`, Number(withTariff.cost <= base.cost + 80 * stopsIn(base, T) + 1e-6), 1);
-expect(`the route still calling in ${T} is charged 10% there`, withTariff.rates.filter((n, i) => withTariff.stops[i] === T && n !== 0.1).length, 0);
-m = taxed({ [S]: { yields: { coal: 100 } }, [B]: { demand: { coal: 10 } } }, charging(T, S, 'coal', 0.1));
+m = taxed({ [S]: { yields: { coal: 100 } }, [B]: { demand: { coal: 10 } } }, charging(T, S, 'coal', 1));
 const moved = sold(m, S, 'coal');
-expect(`${T} earns its tariff at its stops`, m.trade.get(T)?.tariffs ?? 0, 80 * 0.1 * moved * stopsIn(withTariff, T));
-expect(`${T} sells bunkering at its stops`, m.trade.get(T)?.bunkering ?? 0, 80 * moved * stopsIn(withTariff, T));
-expect(`${T} burns the fuel it sells`, m.trade.get(T)?.fuelBurnt.coal ?? 0, 0.007 * moved * stopsIn(withTariff, T));
-// A 100% tariff sends the route elsewhere where it can.
-const steep = res.routeOf(w, S, B, 'coal', charging(T, S, 'coal', 1));
-console.log(`  at 100% in ${T}: ${steep.stops.join(' ')}, cost ${Math.round(steep.cost)} against ${Math.round(base.cost)}`);
-expect(`100% in ${T} costs no more than paying it at every stop`, Number(steep.cost <= base.cost + 800 * stopsIn(base, T) + 1e-6), 1);
+const saleRoute = m.sales.find((x) => x.seller === S && x.buyer === B)?.route;
+expect(`${T}'s 100% on ${S}'s coal leaves the route as it was`, Number(saleRoute?.stops.join() === base.stops.join() && saleRoute.cost === base.cost), 1);
+expect(`${T} earns no tariff on cargo passing through`, m.trade.get(T)?.tariffs ?? 0, 0);
+expect(`${T} sells bunkering at its stops`, m.trade.get(T)?.bunkering ?? 0, 80 * moved * stopsIn(base, T));
+expect(`${T} burns the fuel it sells`, m.trade.get(T)?.fuelBurnt.coal ?? 0, 0.007 * moved * stopsIn(base, T));
+// The buyer's 10% is charged once on landing, however often the route calls in it.
+m = taxed({ [S]: { yields: { coal: 100 } }, [B]: { demand: { coal: 10 } } }, charging(B, S, 'coal', 0.1));
+expect(`${B} earns 10% on the value of what lands, once`, m.trade.get(B).tariffs, 0.1 * res.GOODS_VALUE.coal * sold(m, S, 'coal'));
 
 // No route through a country at war with the buyer, nor through one embargoing the seller.
 // A land leg runs through counties.
@@ -439,17 +560,17 @@ const crossesT = (r) => r.stops.includes(T) || r.legs.some((l) => l.mode !== 'se
 const warsT = w.polityValues[T].atWar, warsB = w.polityValues[B].atWar;
 w.polityValues[T].atWar = [...(warsT || []), B];
 w.polityValues[B].atWar = [...(warsB || []), T];
-const around = res.routeOf(w, S, B, 'coal', new Map());
+const around = res.routeOf(w, S, B);
 console.log(`  ${T} at war with ${B}: ${around ? around.stops.join(' ') : 'no route'}`);
 expect(`no route through ${T} at war with the buyer ${B}`, Number(around === null || !crossesT(around)), 1);
 w.polityValues[T].atWar = warsT;
 w.polityValues[B].atWar = warsB;
 const viewed = live.lastRelations.get(T + '>' + S);
 live.lastRelations.set(T + '>' + S, { value: -100 });
-const embargoed = res.routeOf(w, S, B, 'coal', new Map());
+const embargoed = res.routeOf(w, S, B);
 expect(`no route through ${T} embargoing the seller ${S}`, Number(embargoed === null || !crossesT(embargoed)), 1);
 if (viewed) live.lastRelations.set(T + '>' + S, viewed); else live.lastRelations.delete(T + '>' + S);
-expect(`${S} to ${B} through ${T} again once at peace`, Number(crossesT(res.routeOf(w, S, B, 'coal', new Map()))), 1);
+expect(`${S} to ${B} through ${T} again once at peace`, Number(crossesT(res.routeOf(w, S, B))), 1);
 
 for (const id of ids) w.polityValues[id].atWar = wars[id];
 for (const [k, x] of views) if (x) live.lastRelations.set(k, x); else live.lastRelations.delete(k);
@@ -548,36 +669,43 @@ expect('game.route gives the legs and where the goods are drawn', Number(told.le
 const shown = game.trade(LIMITED);
 console.log(`  game.trade('${LIMITED}'): ${Object.keys(shown.bought).length} goods bought, ${Object.keys(shown.sold).length} sold`);
 
-// Shipments of leases and state agreements: their route's stops booked as market cargo, their bunkering and tariffs charged to the payer.
+// Shipments of leases and state agreements: their route's stops booked as market cargo, their bunkering and the receiver's tariff charged to the payer.
 // The payer: the sender under CIF and with no terms, the receiver under FOB.
 expect('no terms: the sender pays', Number(res.shippingPayer({}, S, B) === S), 1);
 expect('CIF: the sender pays', Number(res.shippingPayer({ terms: 'CIF' }, S, B) === S), 1);
 expect('FOB: the receiver pays', Number(res.shippingPayer({ terms: 'FOB' }, S, B) === B), 1);
-// What each country on a route takes from a shipment of n: $80 a unit at each stop, and its tariff but at the payer's own stops.
-const takenBy = (r, n, payer) => {
+// What each country on a route takes from a shipment of n: $80 a unit at each stop, and the receiver's tariff on its value unless it pays.
+const takenBy = (r, n, payer, receiver = null, rate = 0, value = 0) => {
   const out = new Map();
   r.stops.forEach((c, i) => {
-    for (const { stop, rate, share } of r.shares?.[i] || [{ stop: c, rate: r.rates[i], share: 1 }]) {
+    for (const { stop, share } of r.shares?.[i] || [{ stop: c, share: 1 }]) {
       const e = out.get(stop) || { bunkering: 0, tariffs: 0 };
       e.bunkering += 80 * n * share;
-      if (stop !== payer) e.tariffs += 80 * rate * n * share;
       out.set(stop, e);
     }
   });
+  if (receiver && receiver !== payer && rate) {
+    const e = out.get(receiver) || { bunkering: 0, tariffs: 0 };
+    e.tariffs += rate * value * n;
+    out.set(receiver, e);
+  }
   return out;
 };
 const sum = (map, key) => [...map.values()].reduce((a, e) => a + e[key], 0);
 // 30 coal from S to B through T at 10%, and B charging 10% on it as well.
 const index2 = new Map([...charging(T, S, 'coal', 0.1), ...charging(B, S, 'coal', 0.1)]);
-const shipRoute = res.routeOf(w, S, B, 'coal', index2);
+const shipRoute = res.routeOf(w, S, B);
+const shipRate = res.landingRate(w, index2, S, B, 'coal');
+expect(`the shipment's landing rate is ${B}'s 10%`, shipRate, 0.1);
 for (const [terms, payer, other] of [['CIF', S, B], ['FOB', B, S]]) {
   const tr = new Map();
-  res.bookStops(w, tr, shipRoute, 30, S, 'coal', null, res.shippingPayer({ terms }, S, B));
-  const want = takenBy(shipRoute, 30, payer);
-  expect(`${terms}: ${T} earns its tariff at its stops`, tr.get(T).tariffs, 80 * 0.1 * 30 * stopsIn(shipRoute, T));
+  res.bookStops(w, tr, shipRoute, 30, S, 'coal', null, res.shippingPayer({ terms }, S, B), B, shipRate);
+  const want = takenBy(shipRoute, 30, payer, B, shipRate, res.GOODS_VALUE.coal);
+  expect(`${terms}: ${T} earns no tariff on the shipment passing through`, tr.get(T).tariffs, 0);
   expect(`${terms}: ${T} sells bunkering at its stops`, tr.get(T).bunkering, 80 * 30 * stopsIn(shipRoute, T));
   expect(`${terms}: ${T} burns the fuel`, tr.get(T).fuelBurnt.coal, 0.007 * 30 * stopsIn(shipRoute, T));
-  expect(`${terms}: ${B} charges its tariff only when it does not pay`, tr.get(B)?.tariffs ?? 0, want.get(B)?.tariffs ?? 0);
+  expect(`${terms}: ${B} charges its tariff only when it does not pay`, tr.get(B)?.tariffs ?? 0, payer === B ? 0 : 0.1 * res.GOODS_VALUE.coal * 30);
+  expect(`${terms}: and as the stops reckon it`, tr.get(B)?.tariffs ?? 0, want.get(B)?.tariffs ?? 0);
   expect(`${terms}: ${payer} pays every stop's bunkering and tariffs`, tr.get(payer).shipping, sum(want, 'bunkering') + sum(want, 'tariffs'));
   expect(`${terms}: the payer's shipping is what the stops booked`, tr.get(payer).shipping, [...tr.values()].reduce((a, t) => a + t.bunkering + t.tariffs, 0));
   expect(`${terms}: ${other} pays nothing`, tr.get(other)?.shipping ?? 0, 0);
@@ -592,9 +720,16 @@ for (const [terms, payer, other] of [['CIF', S, B], ['FOB', B, S]]) {
   expect(`${terms}: ${other}'s shipping booked`, bk.get(other)?.shipping ?? 0, 0);
   const earned = [...tr.keys()].reduce((a, id) => {
     const b = bk.get(id), t = tr.get(id), raised = income(id);
-    return a + (b.tariffs + b.fuelSales + b.bunkeringTax) / raised + (t.bunkering - t.fuelSales) * (1 - nation.bunkeringRate(w, id));
+    return a + (b.tariffs + b.portDues + b.fuelSales + b.bunkeringTax) / raised + (t.bunkering - t.fuelSales) * (1 - nation.bunkeringRate(w, id));
   }, 0);
   expect(`${terms}: shipping paid is trade income earned plus the private remainder`, Math.round(earned * 1e6) / 1e6, Math.round(tr.get(payer).shipping * 1e6) / 1e6);
+}
+// Arms shipped: the receiver's tariff on their customs value at their generation.
+{
+  const tr = new Map();
+  res.bookStops(w, tr, shipRoute, 3, S, 'mediumTank', null, S, B, 0.1, res.customsValue(w, 'mediumTank:2'));
+  expect(`3 Gen II medium tanks landing in ${B} at 10%`, tr.get(B).tariffs, 0.1 * worth('mediumTank', 2) * 3);
+  expect(`and ${S} pays it in its shipping`, tr.get(S).shippingTo[B] - (tr.get(B).bunkering || 0), 0.1 * worth('mediumTank', 2) * 3);
 }
 // A day with a shipment due: lend lease from S to B every day, FOB, 30 coal gathered.
 const warsS = w.polityValues[S].atWar, warsB2 = w.polityValues[B].atWar;
@@ -603,7 +738,7 @@ const lent = { band: 'stateAgreement', first: S, second: B, good: 'coal', amount
 w.government.relations.relations.push(lent);
 res.gatherShipment(w, lent, 'goods', 'coal', 30, B);
 const entry = w.shipments[res.shipmentKey(lent) + '|goods|coal'];
-const sent = res.routeOf(w, S, B, 'coal');
+const sent = res.routeOf(w, S, B);
 const shipDay = res.dailySupply(w, true);
 expect('the shipment is sent', entry.n, 0);
 expect(`${B} pays the shipping on lend lease FOB`, shipDay.get(B).trade.shipping, sum(takenBy(sent, 30, B), 'bunkering') + sum(takenBy(sent, 30, B), 'tariffs'));
@@ -612,7 +747,7 @@ expect('lend lease drawn on the routes at what gathered today', drawn?.amount ??
 w.government.relations.relations.splice(w.government.relations.relations.indexOf(lent), 1);
 delete w.shipments[res.shipmentKey(lent) + '|goods|coal'];
 // With no route open, a shipment waits with its sender for a later day.
-const LOST = govIds.find((id) => id !== S && w.polityValues[id] && !(w.polityValues[id].atWar || []).includes(S) && !res.routeOf(w, S, id, 'coal', new Map()));
+const LOST = govIds.find((id) => id !== S && w.polityValues[id] && !(w.polityValues[id].atWar || []).includes(S) && !res.routeOf(w, S, id));
 if (LOST) {
   const stuck = { band: 'stateAgreement', first: S, second: LOST, good: 'coal', amount: 0, price: 0, since: '1900-01-01', every: 1 };
   w.government.relations.relations.push(stuck);

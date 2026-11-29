@@ -214,7 +214,7 @@ const LOWER_IS_BETTER = new Set([
   'conscriptionRaiseCost', 'equipmentUse', 'supplyUse', 'conversionDays',
   'trainingTime', 'nightPenalty', 'unrest', 'unrestPerDay', 'colonialUnrestPerDay',
   'bombingDamage', 'happinessPenalties', 'againstEnemySupply', 'againstFortification',
-  'militaryAllianceTension', 'wearinessModifier',
+  'militaryAllianceTension', 'wearinessModifier', 'justifyWarTime',
 ]);
 
 // One modifier, as a line a player reads.

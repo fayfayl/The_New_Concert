@@ -10,6 +10,8 @@ export function link(all) { ({ SPIRIT_ART, buildLandSilhouette, flagSlug, flagSr
 
 const PORTRAIT_DIR = './data/img/portraits/';
 const PORTRAIT_PLACEHOLDER = PORTRAIT_DIR + 'placeholder.png';
+// Portrait for a leader whose picture is missing.
+const PORTRAIT_MISSING = PORTRAIT_DIR + 'placeholder2.png';
 
 // How long the gauge runs after Play.
 const ENTER_GAUGE_MS = 650;
@@ -49,8 +51,9 @@ function leaderFor(w, tag) {
 }
 
 function setPortrait(img, leader) {
-  img.onerror = () => { img.onerror = null; img.src = PORTRAIT_PLACEHOLDER; };
-  img.src = leader?.portrait ? PORTRAIT_DIR + leader.portrait + '.png' : PORTRAIT_PLACEHOLDER;
+  const fallback = leader ? PORTRAIT_MISSING : PORTRAIT_PLACEHOLDER;
+  img.onerror = () => { img.onerror = null; img.src = fallback; };
+  img.src = leader?.portrait ? PORTRAIT_DIR + leader.portrait + '.png' : fallback;
 }
 
 // Points a flag image at a country, with its wrinkle overlay.
@@ -123,6 +126,7 @@ async function prepareChoose() {
   const fetchArt = (src) => { const img = new Image(); img.src = src; held.push(img); };
   fetchArt('./data/img/flags/overlay.png');
   fetchArt(PORTRAIT_PLACEHOLDER);
+  fetchArt(PORTRAIT_MISSING);
   for (const { tag } of selection()) {
     for (const sid of w?.government?.byPolity?.get(tag)?.spirits || []) {
       const art = spiritById(w, sid)?.image;

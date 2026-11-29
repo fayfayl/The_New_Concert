@@ -4,8 +4,8 @@ const VERSION = new URL(import.meta.url).search;
 const { clock, cssToken, els, invalidateProvinces, state } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let clamp, playPress, select, setChoosing, setPaused;
-export function link(all) { ({ clamp, playPress, select, setChoosing, setPaused } = all); }
+let clamp, playPress, resetMap, select, setChoosing, setPaused;
+export function link(all) { ({ clamp, playPress, resetMap, select, setChoosing, setPaused } = all); }
 
 // ---------------------------------------------------------- the pause menu
 
@@ -46,6 +46,7 @@ function quitToStartMenu() {
   setPause(false);
   select(null);
   setChoosing(false);
+  resetMap();
   showStartMenu();
 }
 

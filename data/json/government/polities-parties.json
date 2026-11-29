@@ -1,0 +1,245 @@
+{
+  "note": "Every political party a leader can belong to. id: the name as a slug, with _<polity tag> where two polities share the name. ideology: the party's own, usually its polity's startingIdeology in polities-starting-government.json rather than the ideology the government's position works out to.",
+  "parties": [
+    {
+      "id": "restoration_party",
+      "polity": "TWD",
+      "name": "Restoration Party",
+      "ideology": "Fascism"
+    },
+    {
+      "id": "conservative_party",
+      "polity": "KRN",
+      "name": "Conservative Party",
+      "ideology": "Conservatism"
+    },
+    {
+      "id": "union_party_fln",
+      "polity": "FLN",
+      "name": "Union Party",
+      "ideology": "Social democracy"
+    },
+    {
+      "id": "social_liberal_party_kgn",
+      "polity": "KGN",
+      "name": "Social Liberal Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "national_party_vos",
+      "polity": "VOS",
+      "name": "National Party",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "union_party_avn",
+      "polity": "AVN",
+      "name": "Union Party",
+      "ideology": "Social democracy"
+    },
+    {
+      "id": "urbanite_party",
+      "polity": "SWD",
+      "name": "Urbanite Party",
+      "ideology": "Social democracy"
+    },
+    {
+      "id": "socialist_party_kan",
+      "polity": "KAN",
+      "name": "Socialist Party",
+      "ideology": "Social democracy"
+    },
+    {
+      "id": "constitutional_republican_party",
+      "polity": "CFR",
+      "name": "Constitutional Republican Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "national_party_of_the_fasces",
+      "polity": "NCN",
+      "name": "National Party of the Fasces",
+      "ideology": "Military junta"
+    },
+    {
+      "id": "cunarian_workers_party",
+      "polity": "SCN",
+      "name": "Cunarian Workers' Party",
+      "ideology": "Socialism"
+    },
+    {
+      "id": "llwybr_newydd",
+      "polity": "GWR",
+      "name": "Llwybr Newydd",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "partie_de_bone_administracion",
+      "polity": "PEL",
+      "name": "Partie de Bone Administracion",
+      "ideology": "Technocracy"
+    },
+    {
+      "id": "liberal_party",
+      "polity": "AJX",
+      "name": "Liberal Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "progressive_party_omb",
+      "polity": "OMB",
+      "name": "Progressive Party",
+      "ideology": "Social democracy"
+    },
+    {
+      "id": "socialist_party_jen",
+      "polity": "JEN",
+      "name": "Socialist Party",
+      "ideology": "Social democracy"
+    },
+    {
+      "id": "partida_burgaisa",
+      "polity": "SRS",
+      "name": "Partida burgaisa",
+      "ideology": "Plutocracy"
+    },
+    {
+      "id": "social_liberal_party_san",
+      "polity": "SAN",
+      "name": "Social Liberal Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "lliga_liberal",
+      "polity": "LOX",
+      "name": "Lliga Liberal",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "oinarric_peoples_party",
+      "polity": "SPT",
+      "name": "Oinarric People's Party",
+      "ideology": "Conservatism"
+    },
+    {
+      "id": "zeru_urdina_party",
+      "polity": "AUS",
+      "name": "Zeru Urdina Party",
+      "ideology": "Fascism"
+    },
+    {
+      "id": "ausartan_reformist_party",
+      "polity": "AUS",
+      "name": "Ausartan Reformist Party",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "partido_del_puerto_libre",
+      "polity": "EPT",
+      "name": "Partido del Puerto Libre",
+      "ideology": "Libertarianism"
+    },
+    {
+      "id": "progressive_party_trn",
+      "polity": "TRN",
+      "name": "Progressive Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "national_reconstruction_party",
+      "polity": "MRI",
+      "name": "National Reconstruction Party",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "imperial_unity_party",
+      "polity": "ARY",
+      "name": "Imperial Unity Party",
+      "ideology": "Conservatism"
+    },
+    {
+      "id": "national_salvation_front",
+      "polity": "AMY",
+      "name": "National Salvation Front",
+      "ideology": "National syndicalism"
+    },
+    {
+      "id": "centre_party",
+      "polity": "ZAN",
+      "name": "Centre Party",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "partito_nazionale_dei_lavoratori",
+      "polity": "TVC",
+      "name": "Partito Nazionale dei Lavoratori",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "national_salvation_movement",
+      "polity": "NAH",
+      "name": "National Salvation Movement",
+      "ideology": "Fascism"
+    },
+    {
+      "id": "home_rule_party",
+      "polity": "NNT",
+      "name": "Home Rule Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "virupan_congress",
+      "polity": "VRP",
+      "name": "Virupan Congress",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "communist_party_of_qorgastan",
+      "polity": "QRG",
+      "name": "Communist Party of Qorgastan",
+      "ideology": "Communism"
+    },
+    {
+      "id": "democratic_party",
+      "polity": "AKA",
+      "name": "Democratic Party",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "conservatives",
+      "polity": "CNC",
+      "name": "Conservatives",
+      "ideology": "Technocracy"
+    },
+    {
+      "id": "agrarian_union",
+      "polity": "VKD",
+      "name": "Agrarian Union",
+      "ideology": "Conservatism"
+    },
+    {
+      "id": "aoiwan_league",
+      "polity": "SUK",
+      "name": "Aoiwan League",
+      "ideology": "Liberalism"
+    },
+    {
+      "id": "emasic_action_party",
+      "polity": "EMS",
+      "name": "Emasic Action Party",
+      "ideology": "Fascism"
+    },
+    {
+      "id": "national_party_pmk",
+      "polity": "PMK",
+      "name": "National Party",
+      "ideology": "Corporatism"
+    },
+    {
+      "id": "moderate_alliance",
+      "polity": "SGQ",
+      "name": "Moderate Alliance",
+      "ideology": "Liberalism"
+    }
+  ]
+}

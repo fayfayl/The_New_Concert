@@ -7,8 +7,8 @@ const { countyFortCeiling } = await import(`../world/ceilings.js${VERSION}`);
 const { state, worldChanged } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let LEVEL_TYPES, builtLevel, doctrineOf, governmentPosition, railShare, colonyHolder, unlockedSlots, usableCeiling, lawCeilingOf, unavailable, startAct, fadeAct, restartWait, endsWithDecree, enactInfrastructure;
-export function link(all) { ({ LEVEL_TYPES, builtLevel, doctrineOf, governmentPosition, railShare, colonyHolder, unlockedSlots, usableCeiling, lawCeilingOf, unavailable, startAct, fadeAct, restartWait, endsWithDecree, enactInfrastructure } = all); }
+let LEVEL_TYPES, builtLevel, doctrineOf, governmentPosition, railShare, colonyHolder, unlockedSlots, usableCeiling, lawCeilingOf, unavailable, startAct, fadeAct, restartWait, endsWithDecree, enactInfrastructure, adoptionSupport, LAW_SUPPORT, POLICY_SUPPORT;
+export function link(all) { ({ LEVEL_TYPES, builtLevel, doctrineOf, governmentPosition, railShare, colonyHolder, unlockedSlots, usableCeiling, lawCeilingOf, unavailable, startAct, fadeAct, restartWait, endsWithDecree, enactInfrastructure, adoptionSupport, LAW_SUPPORT, POLICY_SUPPORT } = all); }
 
 // Console setters: change things at no cost; names, availability and ceilings are checked.
 
@@ -61,8 +61,12 @@ function setLawFromConsole(tag, category, option) {
   if (cap && c.options.findIndex((o) => o.name === option) > c.options.findIndex((o) => o.name === cap)) {
     throw new Error(`${tag} may raise ${category} no further than "${cap}"`);
   }
+  const was = g.laws?.[category];
   g.laws = { ...(g.laws || {}), [category]: option };
-  return governmentChanged(tag);
+  const report = governmentChanged(tag);
+  // An adopted law moves support toward the ideology it creates.
+  if (was !== option) adoptionSupport(state.world, tag, LAW_SUPPORT);
+  return report;
 }
 
 function setFormFromConsole(tag, form) {
@@ -120,7 +124,10 @@ function setActFromConsole(tag, kind, name, target, on, toward) {
     for (let i = held.length - 1; i >= 0; i--) if (same(held[i])) { fadeAct(state.world, g, held[i]); held.splice(i, 1); }
     g[field] = held;
   }
-  return governmentChanged(tag);
+  const report = governmentChanged(tag);
+  // A started policy moves support toward the ideology it creates.
+  if (on && kind === 'policy') adoptionSupport(state.world, tag, POLICY_SUPPORT);
+  return report;
 }
 
 function setSpiritFromConsole(tag, id, on) {

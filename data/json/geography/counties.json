@@ -68804,10 +68804,10 @@
       "centre": [21.9798, -31.5415]
     },
     {
-      "id": "guatu_desert_3",
-      "name": "Guatu Desert 3",
+      "id": "vatu_desert_3",
+      "name": "Vatu Desert 3",
       "colour": "#3c8118",
-      "province": "guatu_desert",
+      "province": "vatu_desert",
       "terrain": ["Hills"],
       "climate": "Desert",
       "area": 4466,
@@ -70402,7 +70402,7 @@
       "terrain": ["Mountains"],
       "climate": "Mediterranean",
       "riverShare": 0.0242,
-      "riverBorders": {"guatu_desert_4": 0.2727, "helgen_highlands_1": 0.1364},
+      "riverBorders": {"vatu_desert_4": 0.2727, "helgen_highlands_1": 0.1364},
       "area": 8621,
       "centre": [20.6713, 96.5966]
     },
@@ -70773,13 +70773,13 @@
       "centre": [20.2648, -13.1308]
     },
     {
-      "id": "guatu_desert_1",
-      "name": "Guatu Desert 1",
+      "id": "vatu_desert_1",
+      "name": "Vatu Desert 1",
       "colour": "#001225",
-      "province": "guatu_desert",
+      "province": "vatu_desert",
       "terrain": ["Plains"],
       "climate": "Desert",
-      "riverBorders": {"guatu_desert_4": 0.25},
+      "riverBorders": {"vatu_desert_4": 0.25},
       "area": 20405,
       "centre": [20.365, 95.8215]
     },
@@ -72714,15 +72714,15 @@
       "centre": [19.6884, -65.8291]
     },
     {
-      "id": "guatu_desert_4",
-      "name": "Guatu Desert 4",
+      "id": "vatu_desert_4",
+      "name": "Vatu Desert 4",
       "colour": "#dab892",
-      "province": "guatu_desert",
+      "province": "vatu_desert",
       "terrain": ["Plains"],
       "climate": "Desert",
       "riverShare": 0.0265,
       "riverBorders": {
-        "guatu_desert_1": 0.25,
+        "vatu_desert_1": 0.25,
         "hapartuna_1": 0.1667,
         "helgen_highlands_6": 0.2727
       },
@@ -73471,7 +73471,7 @@
       "terrain": ["Plains", "Urban"],
       "climate": "Desert",
       "riverShare": 0.1111,
-      "riverBorders": {"guatu_desert_4": 0.1667},
+      "riverBorders": {"vatu_desert_4": 0.1667},
       "area": 1132,
       "centre": [19.6167, 96.2589]
     },
@@ -74528,10 +74528,10 @@
       "centre": [18.7669, -8.2017]
     },
     {
-      "id": "guatu_desert_5",
-      "name": "Guatu Desert 5",
+      "id": "vatu_desert_5",
+      "name": "Vatu Desert 5",
       "colour": "#78f00b",
-      "province": "guatu_desert",
+      "province": "vatu_desert",
       "terrain": ["Plains"],
       "climate": "Desert",
       "area": 7424,
@@ -75527,10 +75527,10 @@
       "centre": [18.3265, -6.81]
     },
     {
-      "id": "guatu_desert_2",
-      "name": "Guatu Desert 2",
+      "id": "vatu_desert_2",
+      "name": "Vatu Desert 2",
       "colour": "#9e499e",
-      "province": "guatu_desert",
+      "province": "vatu_desert",
       "terrain": ["Mountains"],
       "climate": "Desert",
       "area": 3931,

@@ -220,7 +220,7 @@ expect(kanNeighbour + ' view of KAN, Border war, ended a year on', parts(kanNeig
 expect('KAN view of ' + kanNeighbour + ', Border war, ended a year on', parts('KAN', kanNeighbour)['Border war, ended'], -15);
 
 // Kanland dissolves the communist paramilitaries, then all of them: the single decree goes, its -20 lingers.
-const communism = w.government.byPolity.get('QRG').startingIdeology;
+const communism = (await import('../src/game/province.js')).governingIdeologyOf(w, 'QRG').name;
 const dissolve = 'Dissolve the IDEOLOGY_DEMONYM paramilitaries';
 game.addDecree('KAN', dissolve, communism);
 rel.refreshTerms(w);

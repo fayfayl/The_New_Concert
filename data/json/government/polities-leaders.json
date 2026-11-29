@@ -1,5 +1,5 @@
 {
-  "note": "Everyone who can lead a country, in office or not. The office holder is leader in the polity's entry in polities-starting-government.json. effects apply only while in office. portrait: file in data/img/portraits, no extension. party: null for a leader with none.",
+  "note": "Everyone who can lead a country, in office or not. The office holder is leader in the polity's entry in polities-starting-government.json. effects apply only while in office. portrait: file in data/img/portraits, no extension. party: an id in polities-parties.json, null for a leader with none. ideology: for a leader without a party, the ideology the country holds.",
   "leaders": [
     {
       "id": "adrianna",
@@ -9,6 +9,7 @@
       "house": "House of Sobolówski",
       "portrait": "adrianna",
       "party": null,
+      "ideology": "Reactionism",
       "effects": {
         "politicalPowerPerDay": 1,
         "stability": 5,
@@ -24,7 +25,7 @@
       "name": "Izydor Malczewski",
       "title": "Prime Minister",
       "portrait": "izydor_malczewski",
-      "party": "Restoration Party",
+      "party": "restoration_party",
       "effects": {
         "politicalPowerPerDay": 2,
         "stability": 10,
@@ -45,7 +46,7 @@
       "name": "Alice Wahlström",
       "title": "Prime Minister",
       "portrait": "alice_wahlstrom",
-      "party": "Conservative Party",
+      "party": "conservative_party",
       "effects": {
         "politicalPowerPerDay": 1,
         "decreeCost": -0.25,
@@ -59,6 +60,7 @@
       "title": "Grand Duke",
       "portrait": "skenobard",
       "house": "House of Celikbardhyll",
+      "ideology": "Reactionism",
       "effects": {
         "politicalPowerPerDay": 1,
         "lawAdoptionCost": -0.1,
@@ -73,7 +75,7 @@
       "name": "Hugo Tangen",
       "title": "Prime Minister",
       "portrait": "hugo_tangen",
-      "party": "Union Party",
+      "party": "union_party_fln",
       "effects": {
         "politicalPower": 0.1,
         "stability": -4
@@ -85,7 +87,7 @@
       "name": "Hans Brickner",
       "title": "Prime Minister",
       "portrait": "hans_brickner",
-      "party": "Social Liberal Party",
+      "party": "social_liberal_party_kgn",
       "effects": {
         "stability": 5,
         "politicalPower": 0.1,
@@ -102,6 +104,7 @@
       "title": "General",
       "portrait": "sohrab_niroumand",
       "party": null,
+      "ideology": "Fascism",
       "effects": {
         "politicalPowerPerDay": 2,
         "lawAdoptionCost": -0.2,
@@ -115,7 +118,7 @@
       "name": "Florent Seyrès",
       "title": "Prime Minister",
       "portrait": "florent_seyres",
-      "party": "National Party",
+      "party": "national_party_vos",
       "effects": {
         "politicalPowerPerDay": 1.5,
         "ideologySupportPerDay": {
@@ -126,6 +129,642 @@
           "FNA": -15,
           "SAN": -15
         }
+      }
+    },
+    {
+      "id": "edvard_lauridsen",
+      "polity": "AVN",
+      "name": "Edvard Lauridsen",
+      "title": "Prime Minister",
+      "portrait": "edvard_lauridsen",
+      "party": "union_party_avn",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "stability": 5,
+        "policyUpkeep": -0.1,
+        "ideologySupportPerDay": {
+          "Social democracy": 0.005
+        }
+      }
+    },
+    {
+      "id": "robert_iii",
+      "polity": "FNA",
+      "name": "Robert III",
+      "title": "King",
+      "house": "House of Brumunvik",
+      "portrait": "robert_iii",
+      "party": null,
+      "effects": {
+        "politicalPowerPerDay": 0.5,
+        "colonialStability": 4
+      }
+    },
+    {
+      "id": "ainolph_kingsley",
+      "polity": "SWD",
+      "name": "Ainolph Kingsley",
+      "title": "Premier",
+      "portrait": "ainolph_kingsley",
+      "party": "urbanite_party",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "construction": 0.1,
+        "civilianFactoryOutput": 0.1,
+        "resourceYield": {
+          "oil": 0.1,
+          "iron": 0.1
+        }
+      }
+    },
+    {
+      "id": "augustus_newill",
+      "polity": "KAN",
+      "name": "Augustus Newill",
+      "title": "Prime Minister",
+      "portrait": "augustus_newill",
+      "party": "socialist_party_kan",
+      "effects": {
+        "politicalPowerPerDay": 0.5,
+        "colonialUnrestPerDay": -0.01,
+        "ideologySupportPerDay": {
+          "Socialism": 0.01
+        }
+      }
+    },
+    {
+      "id": "faustino_oderico",
+      "polity": "CFR",
+      "name": "Faustino Oderico",
+      "title": "President",
+      "portrait": "faustino_oderico",
+      "party": "constitutional_republican_party",
+      "effects": {
+        "politicalPower": 0.2,
+        "ideologySupportPerDay": {
+          "Liberalism": 0.005
+        }
+      }
+    },
+    {
+      "id": "verenzio_godino",
+      "polity": "NCN",
+      "name": "Verenzio Godino",
+      "title": "General",
+      "portrait": "verenzio_godino",
+      "party": "national_party_of_the_fasces",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "commandPowerIncome": 0.3,
+        "militaryFactoryOutput": 0.1,
+        "attack": 0.1,
+        "stability": 5
+      }
+    },
+    {
+      "id": "rossella_testa",
+      "polity": "SCN",
+      "name": "Rossella Testa",
+      "title": "Chairwoman",
+      "portrait": "rossella_testa",
+      "party": "cunarian_workers_party",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "manpower": 0.3,
+        "conscriptionRaiseCost": -0.25,
+        "trainingTime": -0.1,
+        "unrestPerDay": -0.02,
+        "ideologySupportPerDay": {
+          "Socialism": 0.01
+        }
+      }
+    },
+    {
+      "id": "cennydd_morgan",
+      "polity": "GWR",
+      "name": "Cennydd Morgan",
+      "title": "Premier",
+      "portrait": "cennydd_morgan",
+      "party": "llwybr_newydd",
+      "effects": {
+        "militaryFactoryOutput": 0.15,
+        "construction": 0.05,
+        "ideologySupportPerDay": {
+          "Liberalism": 0.005
+        }
+      }
+    },
+    {
+      "id": "fulcher_caillou",
+      "polity": "PEL",
+      "name": "Fulcher Caillou",
+      "title": "Premier",
+      "portrait": "fulcher_caillou",
+      "party": "partie_de_bone_administracion",
+      "effects": {
+        "taxRevenue": 0.1,
+        "research": 0.05,
+        "policyUpkeep": -0.15,
+        "ideologySupportPerDay": {
+          "Technocracy": 0.01
+        }
+      }
+    },
+    {
+      "id": "lisimako_osor",
+      "polity": "AJX",
+      "name": "Lisimako Osor",
+      "title": "First Secretary",
+      "portrait": "lisimako_osor",
+      "party": "liberal_party",
+      "effects": {
+        "politicalPower": 0.4,
+        "manpower": 0.05,
+        "unrestPerDay": -0.01,
+        "ideologySupportPerDay": {
+          "Liberalism": 0.005
+        }
+      }
+    },
+    {
+      "id": "demian_belousov",
+      "polity": "OMB",
+      "name": "Demian Belousov",
+      "title": "Prime Minister",
+      "portrait": "demian_belousov",
+      "party": "progressive_party_omb",
+      "effects": {
+        "happiness": 3,
+        "research": 0.05,
+        "ideologySupportPerDay": {
+          "Social democracy": 0.005
+        }
+      }
+    },
+    {
+      "id": "vinko_loncar",
+      "polity": "JEN",
+      "name": "Vinko Lončar",
+      "title": "Supreme Council President",
+      "portrait": "vinko_loncar",
+      "party": "socialist_party_jen",
+      "effects": {
+        "civilianFactoryOutput": 0.05,
+        "happiness": 3,
+        "politicalPower": -0.2,
+        "relationsWithTargets": {
+          "FNA": 10,
+          "MRI": 10,
+          "AUS": 10
+        }
+      }
+    },
+    {
+      "id": "durisch_venzin",
+      "polity": "SRS",
+      "name": "Durisch Venzin",
+      "title": "Prime Minister",
+      "portrait": "durisch_venzin",
+      "party": "partida_burgaisa",
+      "effects": {
+        "taxRevenue": 0.1,
+        "ideologySupportPerDay": {
+          "Plutocracy": 0.01
+        }
+      }
+    },
+    {
+      "id": "markel_corredor",
+      "polity": "SAN",
+      "name": "Markel Corredor",
+      "title": "Prime Minister",
+      "portrait": "markel_corredor",
+      "party": "social_liberal_party_san",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "stability": 5,
+        "construction": 0.1,
+        "happiness": 3,
+        "ideologySupportPerDay": {
+          "Liberalism": 0.005
+        }
+      }
+    },
+    {
+      "id": "narcis_puigvert",
+      "polity": "LOX",
+      "name": "Narcís Puigvert",
+      "title": "Prime Minister",
+      "portrait": "narcis_puigvert",
+      "party": "lliga_liberal",
+      "effects": {
+        "civilianFactoryOutput": 0.05,
+        "unrestPerDay": -0.01,
+        "ideologySupportPerDay": {
+          "Liberalism": 0.005
+        }
+      }
+    },
+    {
+      "id": "arrianu_berriaza",
+      "polity": "SPT",
+      "name": "Arrianu Berriaza",
+      "title": "Chancellor",
+      "portrait": "arrianu_berriaza",
+      "party": "oinarric_peoples_party",
+      "effects": {
+        "happiness": 3,
+        "lawAdoptionCost": {
+          "conscription": -0.2
+        },
+        "ideologySupportPerDay": {
+          "Conservatism": 0.005
+        }
+      }
+    },
+    {
+      "id": "seberino_pauloren",
+      "polity": "AUS",
+      "name": "Seberino Pauloren",
+      "title": "Premier",
+      "portrait": "seberino_pauloren",
+      "party": "zeru_urdina_party",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "commandPowerIncome": 0.2,
+        "militaryFactoryOutput": 0.1,
+        "attack": 0.1,
+        "defence": 0.1,
+        "decreeCost": {
+          "Ban parties": -0.5
+        },
+        "ideologySupportPerDay": {
+          "Fascism": 0.01
+        }
+      }
+    },
+    {
+      "id": "agustina_berroartea",
+      "polity": "AUS",
+      "name": "Agustina Berroartea",
+      "title": "Premier",
+      "portrait": "agustina_berroartea",
+      "party": "ausartan_reformist_party",
+      "effects": {
+        "stability": 5,
+        "politicalPower": 0.1,
+        "construction": 0.1,
+        "factoryOutput": 0.05
+      }
+    },
+    {
+      "id": "honorato_belmonte",
+      "polity": "EPT",
+      "name": "Honorato Belmonte",
+      "title": "Minister of State",
+      "portrait": "honorato_belmonte",
+      "party": "partido_del_puerto_libre",
+      "effects": {
+        "taxRevenue": 0.1,
+        "construction": 0.15,
+        "ideologySupportPerDay": {
+          "Libertarianism": 0.005
+        },
+        "relationsWithTargets": {
+          "SAN": 15
+        }
+      }
+    },
+    {
+      "id": "vladimiro_inverso",
+      "polity": "TRN",
+      "name": "Vladimiro Inverso",
+      "title": "President",
+      "portrait": "vladimiro_inverso",
+      "party": "progressive_party_trn",
+      "effects": {
+        "politicalPower": 0.3,
+        "stability": 5,
+        "factoryOutput": 0.05,
+        "relationsFromTargets": {
+          "AKA": -15
+        }
+      }
+    },
+    {
+      "id": "aappo_miettinen",
+      "polity": "MRI",
+      "name": "Aappo Miettinen",
+      "title": "Prime Minister",
+      "portrait": "aappo_miettinen",
+      "party": "national_reconstruction_party",
+      "effects": {
+        "stability": 5,
+        "politicalPower": 0.15,
+        "happiness": 2,
+        "lawAdoptionCost": {
+          "economy": -0.25
+        },
+        "ministerCost": -0.25
+      }
+    },
+    {
+      "id": "sarhad_gamburyan",
+      "polity": "ARY",
+      "name": "Sarhad Gamburyan",
+      "title": "Overseer",
+      "portrait": "sarhad_gamburyan",
+      "party": "imperial_unity_party",
+      "effects": {
+        "stability": 5,
+        "unrestPerDay": -0.02,
+        "happiness": -2,
+        "policyCost": 0.25
+      }
+    },
+    {
+      "id": "barylan_celgylyn",
+      "polity": "AMY",
+      "name": "Barylan Celgylyn",
+      "title": "Chancellor",
+      "portrait": "barylan_celgylyn",
+      "party": "national_salvation_front",
+      "effects": {
+        "politicalPowerPerDay": 2,
+        "commandPowerIncome": 0.2,
+        "manpower": 0.1,
+        "militaryFactoryOutput": 0.15,
+        "justifyWarTime": -0.25
+      }
+    },
+    {
+      "id": "zhandos_munkhtsetseg",
+      "polity": "ZAN",
+      "name": "Zhandos Munkhtsetseg",
+      "title": "President",
+      "portrait": "zhandos_munkhtsetseg",
+      "party": "centre_party",
+      "effects": {
+        "politicalPower": 0.2,
+        "stability": 5,
+        "lawAdoptionCost": -0.15,
+        "ideologySupportPerDay": {
+          "Corporatism": 0.005
+        }
+      }
+    },
+    {
+      "id": "leonardo_scali",
+      "polity": "TVC",
+      "name": "Leonardo Scali",
+      "title": "President",
+      "portrait": "leonardo_scali",
+      "party": "partito_nazionale_dei_lavoratori",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "unrestPerDay": -0.02,
+        "militaryFactoryOutput": 0.15,
+        "commandPowerIncome": 0.2,
+        "conscriptionRaiseCost": -0.25,
+        "justifyWarTime": -0.25,
+        "decreeCost": {
+          "Ban parties": -0.5
+        },
+        "ideologySupportPerDay": {
+          "Fascism": 0.01
+        }
+      }
+    },
+    {
+      "id": "vladislav_jakolic",
+      "polity": "NAH",
+      "name": "Vladislav Jakolić",
+      "title": "President",
+      "portrait": "vladislav_jakolic",
+      "party": "national_salvation_movement",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "stability": 5,
+        "happiness": 4,
+        "taxRevenue": 0.1,
+        "civilianFactoryOutput": 0.1,
+        "commandPowerIncome": 0.2,
+        "ideologySupportPerDay": {
+          "Fascism": 0.01
+        }
+      }
+    },
+    {
+      "id": "marta_mathiesen",
+      "polity": "NNT",
+      "name": "Marta Mathiesen",
+      "title": "Chancellor",
+      "portrait": "marta_mathiesen",
+      "party": "home_rule_party",
+      "effects": {
+        "politicalPower": 0.15,
+        "civilianFactoryOutput": 0.05,
+        "unrestPerDay": -0.01,
+        "relationsWithTargets": {
+          "FNA": -10
+        }
+      }
+    },
+    {
+      "id": "sunder_chetti",
+      "polity": "VRP",
+      "name": "Sunder Chetti",
+      "title": "Chancellor",
+      "portrait": "sunder_chetti",
+      "party": "virupan_congress",
+      "effects": {
+        "stability": 5,
+        "politicalPower": 0.15,
+        "ministerCost": -0.2,
+        "construction": 0.15,
+        "militaryFactoryOutput": 0.1,
+        "commandPowerIncome": 0.15
+      }
+    },
+    {
+      "id": "arman_kenes",
+      "polity": "QRG",
+      "name": "Arman Kenes",
+      "title": "President",
+      "portrait": "arman_kenes",
+      "party": "communist_party_of_qorgastan",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "stability": 5,
+        "factoryOutput": 0.1,
+        "resourceYield": {
+          "fertileLand": 0.1
+        }
+      }
+    },
+    {
+      "id": "morine_hideaki",
+      "polity": "AKA",
+      "name": "Morine Hideaki",
+      "title": "Prime Minister",
+      "portrait": "morine_hideaki",
+      "party": "democratic_party",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "colonialStability": 5,
+        "unrestPerDay": -0.01
+      }
+    },
+    {
+      "id": "unai_velazquez",
+      "polity": "CNC",
+      "name": "Unai Velázquez",
+      "title": "Commander-in-Chief",
+      "portrait": "unai_velazquez",
+      "party": "conservatives",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "stability": 5,
+        "manpower": 0.1,
+        "defence": 0.1,
+        "ministerCost": -0.25
+      }
+    },
+    {
+      "id": "raul_elizade",
+      "polity": "VKD",
+      "name": "Raul Elizade",
+      "title": "Prime Minister",
+      "portrait": "raul_elizade",
+      "party": "agrarian_union",
+      "effects": {
+        "politicalPowerPerDay": 0.5,
+        "unrestPerDay": -0.01,
+        "resourceYield": {
+          "fertileLand": 0.1,
+          "livestock": 0.1
+        }
+      }
+    },
+    {
+      "id": "shakir_kimsanogli",
+      "polity": "NKO",
+      "name": "Shakir Kimsanogli",
+      "title": "Supreme Overseer",
+      "portrait": "shakir_kimsanogli",
+      "party": null,
+      "ideology": "Corporatism",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "stability": 5,
+        "unrestPerDay": -0.02,
+        "militaryFactoryOutput": 0.1,
+        "civilianFactoryOutput": 0.05
+      }
+    },
+    {
+      "id": "wakata_kantaro",
+      "polity": "SUK",
+      "name": "Wakata Kantaro",
+      "title": "President",
+      "portrait": "wakata_kantaro",
+      "party": "aoiwan_league",
+      "effects": {
+        "politicalPower": -0.1,
+        "decreeCost": 0.25,
+        "policyCost": 0.2,
+        "stability": -3,
+        "relationsWithTargets": {
+          "AKA": 10
+        }
+      }
+    },
+    {
+      "id": "faidon_vitaliades",
+      "polity": "EMS",
+      "name": "Faidon Vitaliades",
+      "title": "President",
+      "portrait": "faidon_vitaliades",
+      "party": "emasic_action_party",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "stability": 5,
+        "construction": 0.15
+      }
+    },
+    {
+      "id": "khunsoek_jainukul",
+      "polity": "PMK",
+      "name": "Khunsoek Jainukul",
+      "title": "Prime Minister",
+      "portrait": "khunsoek_jainukul",
+      "party": "national_party_pmk",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "stability": 10,
+        "taxRevenue": 0.1,
+        "ministerCost": -0.25,
+        "research": 0.05,
+        "happiness": 2
+      }
+    },
+    {
+      "id": "hongyiu",
+      "polity": "KOF",
+      "name": "Hongyiu",
+      "title": "King",
+      "house": "House of Chaau",
+      "portrait": "hongyiu",
+      "party": null,
+      "ideology": "Reactionism",
+      "effects": {
+        "decreeCost": -0.2,
+        "stability": -5
+      }
+    },
+    {
+      "id": "yip_janyu",
+      "polity": "CAF",
+      "name": "Yip Janyu",
+      "title": "Generalissimo",
+      "portrait": "yip_janyu",
+      "party": null,
+      "ideology": "Conservatism",
+      "effects": {
+        "politicalPowerPerDay": 1.5,
+        "attack": 0.1,
+        "movement": 0.1,
+        "manpower": 0.1,
+        "stability": -3
+      }
+    },
+    {
+      "id": "xie_zhihao",
+      "polity": "SGQ",
+      "name": "Xie Zhihao",
+      "title": "Chancellor",
+      "portrait": "xie_zhihao",
+      "party": "moderate_alliance",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "factoryOutput": 0.1,
+        "construction": 0.1,
+        "lawAdoptionCost": 0.1
+      }
+    },
+    {
+      "id": "bannoudi_piouer",
+      "polity": "JNI",
+      "name": "Bannoudi Piouer",
+      "title": "King",
+      "portrait": "bannoudi_piouer",
+      "party": null,
+      "ideology": "Conservatism",
+      "effects": {
+        "politicalPowerPerDay": 1,
+        "taxRevenue": 0.1,
+        "stability": 3,
+        "happiness": -2
       }
     }
   ]

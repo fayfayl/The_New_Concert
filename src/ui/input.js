@@ -8,6 +8,17 @@ const { SPEEDS, clock, els, invalidateBuffer, invalidateProvinces, invalidateVie
 let DRAG_SLOP, INFRA_LAYERS, INFRA_NAME, clampPan, closeCard, closeDiplo, closeRoutePanel, closeWipNote, controlsOpen, countyAtEvent, debug, diploOpen, fitToView, hoverSea, hoverSub, loadSounds, mapIsShowing, mapPointAtEvent, markAtEvent, openDiplo, openRoutePanel, pauseOpen, pickAid, playPaper, playPress, playRelease, playSelect, provinceAtEvent, quitToStartMenu, resourceAtEvent, routeAtEvent, routePanelOpen, seaAtEvent, select, selectCounty, selectSea, selectSub, setControls, setPause, setPaused, setSpeed, showDiploTab, showMarkTooltip, showWipNote, showResourceTooltip, showRouteTooltip, showTooltip, subAtEvent, takeDiploAction, togglePanel, updateChoice, view, wipNoteOpen, zoomAt, zoomCentre;
 export function link(all) { ({ DRAG_SLOP, INFRA_LAYERS, INFRA_NAME, clampPan, closeCard, closeDiplo, closeRoutePanel, closeWipNote, controlsOpen, countyAtEvent, debug, diploOpen, fitToView, hoverSea, hoverSub, loadSounds, mapIsShowing, mapPointAtEvent, markAtEvent, openDiplo, openRoutePanel, pauseOpen, pickAid, playPaper, playPress, playRelease, playSelect, provinceAtEvent, quitToStartMenu, resourceAtEvent, routeAtEvent, routePanelOpen, seaAtEvent, select, selectCounty, selectSea, selectSub, setControls, setPause, setPaused, setSpeed, showDiploTab, showMarkTooltip, showWipNote, showResourceTooltip, showRouteTooltip, showTooltip, subAtEvent, takeDiploAction, togglePanel, updateChoice, view, wipNoteOpen, zoomAt, zoomCentre } = all); }
 
+// Puts the layer buttons back to political with the layer column shut; set by wireInput().
+let resetLayers = () => {};
+
+// Puts the map back as a new game opens it: the whole world, political colours, panels shut.
+function resetMap() {
+  resetLayers();
+  if (diploOpen()) closeDiplo();
+  selectCounty(null);
+  fitToView();
+}
+
 // Attaches every event listener. Called once, from init().
 function wireInput() {
   loadSounds();
@@ -35,9 +46,15 @@ function wireInput() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     const b = ev.target && ev.target.closest && ev.target.closest('button');
-    if (!b || b.disabled || (b.dataset && b.dataset.sfx === 'paper')) return;
+    if (!b) return;
+    // A held key presses once, like a click.
+    if (ev.repeat) {
+      if (ev.key === 'Enter') ev.preventDefault();
+      return;
+    }
+    if (b.disabled || (b.dataset && b.dataset.sfx === 'paper')) return;
     keyClick = true;
-    if (!ev.repeat) playPress(ev);
+    playPress(ev);
   }, true);
 
   // Keyboard-activated clicks (detail 0) sound too.
@@ -238,6 +255,8 @@ function wireInput() {
 
   window.addEventListener('keydown', (ev) => {
     if (!mapIsShowing()) return;
+    // A held key acts once, like a click; only zoom repeats.
+    if (ev.repeat && !['+', '=', '-', '_'].includes(ev.key)) return;
 
     if (ev.key === 'Escape' && wipNoteOpen()) {
       ev.preventDefault();
@@ -277,7 +296,7 @@ function wireInput() {
       else if (state.county) selectCounty(null);
       else if (state.selected) select(null);
       else if (state.selectedSea || state.selectedSub) { selectSea(null); selectSub(null); }
-      else if (mapIsShowing()) setPause(true);
+      else if (mapIsShowing() && !state.choosing) setPause(true);
     }
   });
 
@@ -363,6 +382,19 @@ function wireInput() {
     invalidateBuffer();
   });
 
+  resetLayers = () => {
+    state.mode = 'political';
+    state.selectedSea = null; state.hoveredSea = null; state.selectedSub = null; state.hoveredSub = null;
+    closeRoutePanel();
+    for (const b of els.toolbar.querySelectorAll('button[data-mode]')) b.classList.toggle('active', b.dataset.mode === 'political');
+    clearInfra();
+    openInfra(false);
+    document.getElementById('modes').classList.remove('open');
+    layersButton.classList.remove('active');
+    layersButton.setAttribute('aria-expanded', 'false');
+    invalidateBuffer();
+  };
+
   // Asks for confirmation before unload once the map is showing.
   window.addEventListener('beforeunload', (ev) => {
     if (!mapIsShowing()) return;
@@ -372,4 +404,4 @@ function wireInput() {
 
 }
 
-export { wireInput };
+export { wireInput, resetMap };

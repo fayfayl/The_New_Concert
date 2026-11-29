@@ -2,14 +2,14 @@
 
 const VERSION = new URL(import.meta.url).search;
 const { UNOWNED, isUnder, membersOf, realmOf } = await import(`../world/mapdata.js${VERSION}`);
-const { actKey, governingSupport, heldActs, industryKind, industryShares, nameOf, nationalSupport, ownedLabel } = await import(`./government.js${VERSION}`);
+const { actKey, governingSupport, heldActs, industryKind, industryShares, nameOf, nationalSupport, ownedLabel, startingIdeologyOf } = await import(`./government.js${VERSION}`);
 const { groundCost } = await import(`../world/ceilings.js${VERSION}`);
 const { LEVELS, FACTORIES, BUILDINGS } = await import(`../world/provincestats.js${VERSION}`);
 const { CLOCK_EPOCH, DAY_MS, clock, everyDay, finish, forgetOnChange, forgetOnGovernment, live, state } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let tipLabel, actEffect, aidRecords, complianceOf, consumerShareOf, relationsBetween, depositsOf, heldYields, fillTokens, happinessOf, heldIdeology, label, lawLabel, occupiedFraction, populationOf, spiritById, taxMultiplier, unsettledShare, reparationsDue, activeLeases, activeAgreements, agreementPrice, shipmentDue, shipmentDays;
-export function link(all) { ({ tipLabel, actEffect, aidRecords, complianceOf, consumerShareOf, relationsBetween, depositsOf, heldYields, fillTokens, happinessOf, heldIdeology, label, lawLabel, occupiedFraction, populationOf, spiritById, taxMultiplier, unsettledShare, reparationsDue, activeLeases, activeAgreements, agreementPrice, shipmentDue, shipmentDays } = all); }
+let tipLabel, actEffect, aidRecords, complianceOf, consumerShareOf, relationsBetween, depositsOf, heldYields, fillTokens, governingIdeologyOf, happinessOf, heldIdeology, label, lawLabel, occupiedFraction, populationOf, spiritById, taxMultiplier, unsettledShare, reparationsDue, activeLeases, activeAgreements, agreementPrice, shipmentDue, shipmentDays;
+export function link(all) { ({ tipLabel, actEffect, aidRecords, complianceOf, consumerShareOf, relationsBetween, depositsOf, heldYields, fillTokens, governingIdeologyOf, happinessOf, heldIdeology, label, lawLabel, occupiedFraction, populationOf, spiritById, taxMultiplier, unsettledShare, reparationsDue, activeLeases, activeAgreements, agreementPrice, shipmentDue, shipmentDays } = all); }
 
 // Sum of one modifier across everything a country carries.
 function nationalModifier(w, polityId, key) {
@@ -91,12 +91,14 @@ function partsUnder(w, gov, above, laws, key, skip = null) {
     .filter(([, x], i, all) => all.findIndex(([, y]) => actKey(y) === actKey(x)) === i
       && !heldBy(skip?.[field], x));
 
-  take(gov.startingIdeology, 'ideology', g.ideologies?.ideologies
-    ?.find((i) => i.name === gov.startingIdeology)?.effects);
+  // The ideology the country holds on the compass; an unaligned one has none, and a realm with members takes only theirs.
+  const realm = gov.id && membersOf(w.table, gov.id).some((q) => g.byPolity.has(q.id));
+  const creed = gov.id && !realm ? heldIdeology(w, gov.id) : null;
+  take(creed?.name, 'ideology', creed?.effects);
   for (const [cat, chosen] of Object.entries(laws)) {
     const kind = (lawLabel(w, cat) || cat).toLowerCase();
-    take(chosen.toLowerCase().endsWith(kind) ? chosen : chosen + ' ' + kind, 'law',
-      g.laws?.categories?.[cat]?.options?.find((o) => o.name === chosen)?.effects);
+    const option = g.laws?.categories?.[cat]?.options?.find((o) => o.name === chosen);
+    take(option?.factor || (chosen.toLowerCase().endsWith(kind) ? chosen : chosen + ' ' + kind), 'law', option?.effects);
   }
   for (const [, p] of acts('policies')) {
     const act = g.policies?.policies?.find((x) => x.name === nameOf(p));
@@ -325,12 +327,12 @@ function actionDailyCost(w, name, distance = 0) {
   return (act.dailyCost || 0) * (1 + distance / (act.dailyCostDistance || Infinity));
 }
 
-// Share of a country's people behind the ideology it holds, 0 to 100, cached per polity.
+// Share of a country's people behind its governing ideology, 0 to 100, cached per polity.
 const governingSupportBy = new Map();
 forgetOnGovernment((w, ids) => forgetTouched(governingSupportBy, w, ids));
 function governingSupportOf(w, polityId) {
   if (!governingSupportBy.has(polityId)) {
-    const ideology = heldIdeology(w, polityId)?.name || null;
+    const ideology = governingIdeologyOf(w, polityId)?.name || null;
     const provinces = provincesUnder(w, polityId).map((q) => w.stats?.[q.id] || {});
     governingSupportBy.set(polityId, {
       ideology, support: ideology ? governingSupport(nationalSupport(provinces), ideology) : 0,
@@ -500,7 +502,7 @@ function* bookSteps(w, day) {
   const books = new Map();
   let worked = 0;
   const of = (id) => {
-    if (!books.has(id)) books.set(id, { tax: 0, realmIn: 0, realmOut: 0, colonialIn: 0, colonialOut: 0, rail: 0, maintenance: 0, occupation: 0, policies: 0, interest: 0, construction: 0, production: 0, fleet: 0, storage: 0, stateIndustry: 0, reparations: 0, reparationsIn: 0, rent: 0, rentIn: 0, agreements: 0, agreementsIn: 0, tariffs: 0, fuelSales: 0, bunkeringTax: 0, shipping: 0 });
+    if (!books.has(id)) books.set(id, { tax: 0, realmIn: 0, realmOut: 0, colonialIn: 0, colonialOut: 0, rail: 0, maintenance: 0, occupation: 0, policies: 0, interest: 0, construction: 0, production: 0, fleet: 0, storage: 0, stateIndustry: 0, reparations: 0, reparationsIn: 0, rent: 0, rentIn: 0, agreements: 0, agreementsIn: 0, tariffs: 0, portDues: 0, fuelSales: 0, bunkeringTax: 0, shipping: 0 });
     return books.get(id);
   };
 
@@ -625,22 +627,24 @@ function* bookSteps(w, day) {
     }
   }
 
-  // Tariffs and bunkering yesterday at stops in the country, raised by trade income: state fuel sold, and corporate tax on private fuel sold.
+  // Tariffs, port dues and bunkering yesterday at stops in the country, raised by trade income: state fuel sold, and corporate tax on private fuel sold.
   // Shipping: the bunkering and tariffs the state paid along the routes of its shipments.
   for (const [id, s] of live.lastSupply || []) {
     const t = s.trade;
-    if (!t?.tariffs && !t?.bunkering && !t?.shipping) continue;
+    if (!t?.tariffs && !t?.portDues && !t?.bunkering && !t?.shipping) continue;
     const raised = 1 + nationalModifier(w, id, 'tradeIncome');
     const b = of(id);
     b.shipping += t.shipping || 0;
     b.tariffs += (t.tariffs || 0) * raised;
+    b.portDues += (t.portDues || 0) * raised;
     b.fuelSales += (t.fuelSales || 0) * raised;
     b.bunkeringTax += ((t.bunkering || 0) - (t.fuelSales || 0)) * raised * bunkeringRate(w, id);
-    // Trade income with a named country: its cargo's tariffs and fuel at the country's stops, raised or cut by the modifier for it.
+    // Trade income with a named country: its cargo's tariffs, port dues and fuel at the country's stops, raised or cut by the modifier for it.
     for (const [target, f] of incomeWithTargets(w, id)) {
       const x = t.with?.[target];
       if (!x || !f) continue;
       b.tariffs += x.tariffs * f;
+      b.portDues += (x.portDues || 0) * f;
       b.fuelSales += x.fuelSales * f;
       b.bunkeringTax += (x.bunkering - x.fuelSales) * f * bunkeringRate(w, id);
     }
@@ -650,14 +654,14 @@ function* bookSteps(w, day) {
   for (const [id, b] of books) {
     const parent = w.table?.polityById?.get(id)?.parent;
     if (!parent || parent === id) continue;
-    b.realmOut = (b.tax + b.tariffs + b.fuelSales + b.bunkeringTax) * REALM_SHARE * (1 + nationalModifier(w, parent, 'revenueFromMembers'));
+    b.realmOut = (b.tax + b.tariffs + b.portDues + b.fuelSales + b.bunkeringTax) * REALM_SHARE * (1 + nationalModifier(w, parent, 'revenueFromMembers'));
     of(parent).realmIn += b.realmOut;
   }
 
   for (const [id, b] of [...books]) {
     const holder = colonyHolder(w, id);
     if (!holder) continue;
-    b.colonialOut = (b.tax + b.tariffs + b.fuelSales + b.bunkeringTax) * COLONIAL_SHARE * (1 + nationalModifier(w, holder, 'revenueFromColonies'));
+    b.colonialOut = (b.tax + b.tariffs + b.portDues + b.fuelSales + b.bunkeringTax) * COLONIAL_SHARE * (1 + nationalModifier(w, holder, 'revenueFromColonies'));
     of(holder).colonialIn += b.colonialOut;
   }
 
@@ -690,7 +694,7 @@ function* bookSteps(w, day) {
     const policies = w.government?.byPolity?.get(id)?.policies || [];
     const share = policies.reduce((a, x) => a + (w.government.policies?.policies
       ?.find((q) => q.name === nameOf(x))?.upkeep || 0), 0);
-    b.revenue = b.tax + b.tariffs + b.fuelSales + b.bunkeringTax + b.realmIn + b.colonialIn + b.reparationsIn + b.rentIn + b.agreementsIn;
+    b.revenue = b.tax + b.tariffs + b.portDues + b.fuelSales + b.bunkeringTax + b.realmIn + b.colonialIn + b.reparationsIn + b.rentIn + b.agreementsIn;
     b.policies = b.revenue * share * (1 + nationalModifier(w, id, 'policyUpkeep'));
     const debt = Math.max(0, -(values.treasury || 0));
     // Short of gold, a country borrows on worse terms.

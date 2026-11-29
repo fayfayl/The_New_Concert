@@ -110,11 +110,11 @@ export function costWeighting(position, tables) {
   };
 }
 
-// Drift multiplier on laws, policies and decrees for a move between points.
-export function driftMultiplier(before, after, ideologies, holding, supportAtDestination = 0) {
-  const held = ideologies.ideologies.find((i) => i.name === holding);
-  if (!held) return 1;
-  const d = (p) => Math.hypot(p[0] - held.economic, p[1] - held.authority);
+// Drift multiplier on laws, policies and decrees for a move between points, measured from the governing ideology's point (driftMultiplierOf in province.js).
+export function driftMultiplier(before, after, ideologies, governing, supportAtDestination = 0) {
+  const point = ideologies?.ideologies?.find((i) => i.name === governing);
+  if (!point) return 1;
+  const d = (p) => Math.hypot(p[0] - point.economic, p[1] - point.authority);
   const drift = d(after) - d(before);
   const away = Math.min(3, 1 + 0.02 * Math.max(0, drift));
   const back = Math.max(0.75, 1 - 0.01 * Math.max(0, -drift));
@@ -290,13 +290,24 @@ export function supportHappiness(support, ideology, ideologies) {
   return ((support[ideology] || 0) - rule.baseline) * rule.perPoint;
 }
 
+// A polity's starting ideology: its leader's party ideology, else the leader's own ideology, else its own startingIdeology.
+export function startingIdeologyOf(gov, leaders, partyById) {
+  const leader = gov.leader ? (leaders || []).find((l) => l.id === gov.leader) : null;
+  if (leader?.party) {
+    const party = partyById.get(leader.party);
+    if (!party?.ideology) throw new Error(`no ideology for party "${leader.party}" of ${gov.id}`);
+    return party.ideology;
+  }
+  return leader?.ideology ?? gov.startingIdeology ?? null;
+}
+
 // Compass position of a realm from its common laws and its members.
 export function realmCompass(realm, members, tables, holding = null) {
   const own = compass(realm, tables, null);
   let total = 0, e = 0, a = 0;
   const behind = new Map();
   for (const { gov, population } of members) {
-    const p = compass(gov, tables, gov.startingIdeology || null, realm);
+    const p = compass(gov, tables, startingIdeologyOf(gov, tables.leaders?.leaders, tables.partyById || new Map()), realm);
     behind.set(p.ideology, (behind.get(p.ideology) || 0) + (population || 0));
     total += population || 0;
     e += (population || 0) * p.raw[0];
@@ -421,14 +432,26 @@ export function heldActs(gov, parent = null, defaults = null) {
 
 export function actEffects(gov, tables, key, opts = {}) {
   const { parent = null, scale = () => 1, label = (name) => name.toLowerCase(),
-    shares = null, movements = null } = opts;
+    shares = null, movements = null, governing = null } = opts;
   const { laws, policies, decrees } = tables;
   const out = [];
+  // ideologySupportPerDay.<ideology> reads the map by name, by the act's target or by the governing ideology.
+  const [head0, named] = key.split('.');
+  const head = head0 === 'ideologySupportPerDay' ? head0 : key;
+  const valueOf = (act, target) => {
+    if (head !== 'ideologySupportPerDay' || named === undefined) return act?.effects?.[key] || 0;
+    let n = 0;
+    for (const [k, v] of Object.entries(act?.effects?.[head] || {})) {
+      const name = k === 'target' ? target : k === 'governing' ? governing : k;
+      if (name === named && typeof v === 'number') n += v;
+    }
+    return n;
+  };
   const take = (label, act, from, target = null, strength = 1) => {
-    const part = act?.felt === 'support' && target && target !== 'all' && !ABROAD.has(key)
+    const part = act?.felt === 'support' && target && target !== 'all' && !ABROAD.has(head)
       ? (movements ? movements[target] || 0 : 1) : 1;
-    const n = (act?.effects?.[key] || 0) * scale(act) * part * strength;
-    if (n) out.push({ label: act?.factor || label, figure: n, felt: feltFor(act, key), from, target });
+    const n = valueOf(act, target) * scale(act) * part * strength;
+    if (n) out.push({ label: act?.factor || label, figure: n, felt: feltFor(act, head), from, target });
   };
 
   const held = heldActs(gov, parent, tables.defaults);

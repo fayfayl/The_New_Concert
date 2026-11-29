@@ -414,6 +414,40 @@ if (!found) {
   }
 }
 
+// Parties and starting ideologies: every party has a real ideology, a party-led polity reads its party's, and the rest keep their own.
+{
+  const { state } = await import('../src/core/core.js');
+  const { startingIdeologyOf } = await import('../src/game/government.js');
+  const json = async (f) => JSON.parse(await readFile(path.join(root, 'data/json/government', f), 'utf8'));
+  const [parties, leaders, govFile, ideologies] = await Promise.all(
+    ['polities-parties.json', 'polities-leaders.json', 'polities-starting-government.json', 'ideologies.json'].map(json));
+  const names = new Set(ideologies.ideologies.map((i) => i.name));
+  const partyById = new Map(parties.parties.map((p) => [p.id, p]));
+  for (const p of parties.parties) {
+    if (!names.has(p.ideology)) problems.push(['parties', new Error(`${p.id} has ideology "${p.ideology}"`)]);
+  }
+  for (const l of leaders.leaders) {
+    if (l.party && !partyById.has(l.party)) problems.push(['parties', new Error(`${l.id}'s party "${l.party}" is not in polities-parties.json`)]);
+  }
+  const polities = JSON.parse(await readFile(path.join(root, 'data/json/geography/polities.json'), 'utf8')).polities;
+  const realms = new Set(polities.map((p) => p.parent).filter(Boolean));
+  let partyLed = 0;
+  for (const g of govFile.polities) {
+    const leader = leaders.leaders.find((l) => l.id === g.leader);
+    if (leader?.party) partyLed++;
+    if (leader && 'startingIdeology' in g) problems.push(['parties', new Error(`${g.id} keeps startingIdeology though it has a leader`)]);
+    if (leader?.ideology && !names.has(leader.ideology)) problems.push(['parties', new Error(`${leader.id} has ideology "${leader.ideology}"`)]);
+    const want = startingIdeologyOf(g, leaders.leaders, partyById);
+    const runtime = state.world.government.byPolity.get(g.id);
+    if ((runtime?.startingIdeology ?? null) !== (g.startingIdeology ?? null)) problems.push(['parties', new Error(`${g.id}'s startingIdeology was overwritten`)]);
+    const got = startingIdeologyOf(runtime, state.world.government.leaders.leaders, state.world.government.partyById);
+    if (got !== want) problems.push(['parties', new Error(`${g.id} resolves to "${got}", expected "${want}"`)]);
+    // A realm's ideology comes from its members; anything else needs one of its own.
+    if (!want && !realms.has(g.id)) problems.push(['parties', new Error(`${g.id} has no ideology`)]);
+  }
+  console.log(`  parties: ${parties.parties.length}, party-led polities: ${partyLed}`);
+}
+
 console.log('');
 if (problems.length) {
   console.log(`${problems.length} problem(s):\n`);

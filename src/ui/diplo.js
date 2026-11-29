@@ -4,8 +4,8 @@ const VERSION = new URL(import.meta.url).search;
 const { CLOCK_EPOCH, DAY_MS, clock, els, governmentChanged, live, state } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip;
-export function link(all) { ({ DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip } = all); }
+let DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, governingIdeologyOf, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip;
+export function link(all) { ({ DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, governingIdeologyOf, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip } = all); }
 
 const cardOpen = () => els.card.classList.contains('open');
 
@@ -626,6 +626,7 @@ const diploOpen = () => els.diplo.classList.contains('open');
 // Draws the leader in office, their portrait and party.
 function paintDiploLeader(w, polityId) {
   const PLACEHOLDER = './data/img/portraits/placeholder.png';
+  const MISSING = './data/img/portraits/placeholder2.png';
   const held = w.government?.byPolity?.get(polityId)?.leader;
   const leader = held
     ? (w.government?.leaders?.leaders || []).find((l) => l.id === held) : null;
@@ -633,23 +634,43 @@ function paintDiploLeader(w, polityId) {
   els.diploLeader.textContent = leader
     ? [leader.house ? leader.title : null, leader.name].filter(Boolean).join(' ')
     : 'Placeholder';
-  els.diploParty.textContent = leader ? (leader.party || 'No party') : 'Placeholder';
+  els.diploParty.textContent = leader ? (partyName(w, leader.party) || 'No party') : 'Placeholder';
+  const partyMarkup = partyTip(w, polityId);
+  if (partyMarkup) meterTip(els.diploParty, partyMarkup);
+  else { els.diploParty.onmouseenter = null; els.diploParty.onmousemove = null; els.diploParty.onmouseleave = null; }
 
   const img = els.diploPortrait;
   if (!img) return;
-  img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
+  const fallback = leader ? MISSING : PLACEHOLDER;
+  img.onerror = () => { img.onerror = null; img.src = fallback; };
   img.src = leader?.portrait
-    ? './data/img/portraits/' + leader.portrait + '.png' : PLACEHOLDER;
+    ? './data/img/portraits/' + leader.portrait + '.png' : fallback;
 
   if (leader) meterTip(img, leaderTip(w, leader));
   else { img.onmouseenter = null; img.onmousemove = null; img.onmouseleave = null; }
+}
+
+// A party's name from its id in polities-parties.json.
+function partyName(w, id) {
+  return id ? (w?.government?.partyById?.get(id)?.name ?? id) : null;
+}
+
+// Tooltip for the party line: the party, house or 'No party', and the polity's governing ideology.
+function partyTip(w, polityId) {
+  const ideology = governingIdeologyOf(w, polityId)?.name;
+  if (!ideology) return null;
+  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const held = w.government?.byPolity?.get(polityId)?.leader;
+  const leader = held ? (w.government?.leaders?.leaders || []).find((l) => l.id === held) : null;
+  const head = partyName(w, leader?.party) || leader?.house || 'No party';
+  return '<b>' + esc(head) + '</b><div>' + esc(ideology) + '</div>';
 }
 
 // Tooltip for a leader's portrait.
 function leaderTip(w, leader) {
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const head = '<b>' + esc([leader.title, leader.name].filter(Boolean).join(' ')) + '</b>'
-    + '<div class="sub">' + esc(leader.party || leader.house || 'No party') + '</div>';
+    + '<div class="sub">' + esc(partyName(w, leader.party) || leader.house || 'No party') + '</div>';
   const body = Object.entries(leader.effects || {})
     .map(([k, v]) => modifierLines(w, k, v, false, leader.target)).join('');
   const why = leader.description
@@ -738,4 +759,4 @@ function showDiploTab(which) {
   els.diploPaneLedger.hidden = on;
 }
 
-export { cardOpen, LIVE_ACTIONS, actionRows, paintDiploActions, takeDiploAction, pickAid, showWipNote, closeWipNote, wipNoteOpen, PUPPET_BAND, puppetRelations, paintDiploRelations, diploForces, SPIRIT_ART, LAW_ART, openDiplo, diploOpen, paintDiploLeader, leaderTip, paintDiploFlag, closeDiplo, showDiploTab };
+export { cardOpen, LIVE_ACTIONS, actionRows, paintDiploActions, takeDiploAction, pickAid, showWipNote, closeWipNote, wipNoteOpen, PUPPET_BAND, puppetRelations, paintDiploRelations, diploForces, SPIRIT_ART, LAW_ART, openDiplo, diploOpen, paintDiploLeader, leaderTip, partyName, paintDiploFlag, closeDiplo, showDiploTab };

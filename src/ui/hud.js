@@ -83,7 +83,7 @@ function politicalPowerTip(w, tag) {
 
 function treasuryTip(tag) {
   const t = window.game.treasury(tag);
-  const REVENUE = { tax: 'Tax', tariffs: 'Tariffs', fuelSales: 'State fuel sales', bunkeringTax: 'Bunkering tax', fromRealmMembers: 'From realm members', fromColonies: 'From colonies', reparations: 'Reparations', rent: 'Rent', stateAgreements: 'State agreements' };
+  const REVENUE = { tax: 'Tax', tariffs: 'Tariffs', portDues: 'Port dues', fuelSales: 'State fuel sales', bunkeringTax: 'Bunkering tax', fromRealmMembers: 'From realm members', fromColonies: 'From colonies', reparations: 'Reparations', rent: 'Rent', stateAgreements: 'State agreements' };
   const SPENDING = { toRealm: 'To realm', toHolder: 'To holder', rail: 'Railway upkeep', maintenance: 'Maintenance', occupation: 'Occupation', policies: 'Policies', interest: 'Interest', construction: 'Construction', production: 'Production', fleet: 'Fleet', storage: 'Storage', stateIndustry: 'State industry', reparations: 'Reparations', rent: 'Rent', stateAgreements: 'State agreements', shipping: 'Shipping' };
   const rows = (names, side, sign) => Object.entries(names).filter(([k]) => side[k]).map(([k, name]) => change(name, sign * side[k], money)).join('');
   return '<b>Treasury</b>'

@@ -3467,8 +3467,8 @@
       "climate": ["Tundra"]
     },
     {
-      "id": "guatu_desert",
-      "name": "Guatu Desert",
+      "id": "vatu_desert",
+      "name": "Vatu Desert",
       "colour": "#aa81e2",
       "terrain": ["Plains"],
       "owner": "ARV",

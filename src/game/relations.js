@@ -6,8 +6,8 @@ const { localHours, mapLonAt } = await import(`../world/geo.js${VERSION}`);
 const { nameOf } = await import(`./government.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let governmentPosition, occupiedFraction, spiritById, imposersOf, activeAgreements, colonyHolder, fillTokens, highestTariffSteps;
-export function link(all) { ({ governmentPosition, occupiedFraction, spiritById, imposersOf, activeAgreements, colonyHolder, fillTokens, highestTariffSteps } = all); }
+let governmentPosition, governingIdeologyOf, occupiedFraction, spiritById, imposersOf, activeAgreements, colonyHolder, fillTokens, tariffExcessSteps;
+export function link(all) { ({ governmentPosition, governingIdeologyOf, occupiedFraction, spiritById, imposersOf, activeAgreements, colonyHolder, fillTokens, tariffExcessSteps } = all); }
 
 // Relations: where two countries on the same compass point start, and what each point of distance costs.
 const RELATIONS_BASE = 20;
@@ -79,7 +79,7 @@ const GIVER_SHARE = 0.25;
 const CLAIMANT_SHARE = 0.5;
 // What a running action or policy built, fading a day once it stops.
 const RUNNING_FADE = 10 / 365;
-// Tariffs: what each 10% of the highest rate levied costs a day in the taxed country's view of the levier, and the most.
+// Tariffs: what each 10% a rate sits above the levier's usual rate costs a day in the taxed country's view of the levier, and the most.
 const TARIFF_PER_TENTH = -1 / 30;
 const TARIFF_CAP = -30;
 const TARIFF_LABEL = 'tariffs by ';
@@ -113,10 +113,13 @@ const voicedKey = (w, a, b) => {
 const bothKeys = (w, a, b) => [voicedKey(w, a, b), voicedKey(w, b, a)];
 const clampRelations = (n) => Math.max(-RELATIONS_RANGE, Math.min(RELATIONS_RANGE, n));
 
-// Countries by the ideology they hold.
+// Countries by their governing ideology.
 function holdersOf(w) {
   const holders = new Map();
-  for (const [id, gov] of w.government?.byPolity || []) holders.set(gov.startingIdeology, [...(holders.get(gov.startingIdeology) || []), id]);
+  for (const id of w.government?.byPolity?.keys() || []) {
+    const creed = governingIdeologyOf(w, id)?.name;
+    holders.set(creed, [...(holders.get(creed) || []), id]);
+  }
   return holders;
 }
 
@@ -447,7 +450,7 @@ const positionOf = (w, id) => {
   try {
     const at = governmentPosition(w, id);
     if (at?.position) positions.set(id, at.position);
-    tolerances.set(id, w.government?.ideologies?.ideologies?.find((i) => i.name === at?.ideology)?.tolerance ?? 1);
+    tolerances.set(id, governingIdeologyOf(w, id)?.tolerance ?? 1);
   } catch { /* no position */ }
 };
 function refreshTerms(w) { finish(termSteps(w)); }
@@ -752,16 +755,16 @@ function* historySteps(w) {
   // Labels of every running source, and those that ran today.
   const running = givenLabels(w);
   const ran = new Set();
-  // Tariffs, in the taxed country's view of the levier, by the highest rate levied on it; a voiced pair counts once at its highest.
+  // Tariffs, in the taxed country's view of the levier, by how far its rate sits above the levier's usual rate; a voiced pair counts once at its highest.
   const levied = new Map();
   let worked = 0;
-  for (const [by, taxed, rate] of yield* highestTariffSteps(w)) {
+  for (const [by, taxed, excess] of yield* tariffExcessSteps(w)) {
     if (++worked % HISTORY_SLICE === 0) yield;
     const k = voicedKey(w, taxed, by);
     const voice = k.slice(k.indexOf('>') + 1);
     const label = TARIFF_LABEL + (w.table?.polityById?.get(voice)?.short || voice);
     const at = k + '|' + label;
-    if (!levied.has(at) || levied.get(at)[2] < rate) levied.set(at, [k, label, rate]);
+    if (!levied.has(at) || levied.get(at)[2] < excess) levied.set(at, [k, label, excess]);
   }
   // What is given lands in the receiver's view of the giver.
   for (const x of improving(w)) {
@@ -804,10 +807,10 @@ function* historySteps(w) {
     ran.add(k + '|development aid');
   }
   // The tariffs levied.
-  for (const [at, [k, label, rate]] of levied) {
+  for (const [at, [k, label, excess]] of levied) {
     if (++worked % HISTORY_SLICE === 0) yield;
     const bag = (history[k] ||= {});
-    bag[label] = Math.max(TARIFF_CAP, (bag[label] || 0) + TARIFF_PER_TENTH * rate * 10);
+    bag[label] = Math.max(TARIFF_CAP, (bag[label] || 0) + TARIFF_PER_TENTH * excess * 10);
     ran.add(at);
   }
   yield;

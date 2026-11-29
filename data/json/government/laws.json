@@ -319,6 +319,7 @@
             15,
             0
           ],
+          "factor": "minimal corporate tax",
           "effects": {
             "revenueFromCivilianFactories": -0.7,
             "civilianFactoryOutput": 0.15
@@ -333,6 +334,7 @@
             8,
             0
           ],
+          "factor": "low corporate tax",
           "effects": {
             "revenueFromCivilianFactories": -0.4,
             "civilianFactoryOutput": 0.1
@@ -347,6 +349,7 @@
             0,
             0
           ],
+          "factor": "moderate corporate tax",
           "effects": {
             "revenueFromCivilianFactories": 0
           }
@@ -360,6 +363,7 @@
             -10,
             0
           ],
+          "factor": "high corporate tax",
           "effects": {
             "revenueFromCivilianFactories": 0.5,
             "civilianFactoryOutput": -0.15
@@ -374,6 +378,7 @@
             -18,
             1
           ],
+          "factor": "punitive corporate tax",
           "effects": {
             "revenueFromCivilianFactories": 1,
             "civilianFactoryOutput": -0.35,
@@ -399,6 +404,7 @@
             5,
             -1
           ],
+          "factor": "minimal colonial tax",
           "effects": {
             "revenueFromColonies": -0.4,
             "colonialUnrestPerDay": -0.5
@@ -413,6 +419,7 @@
             2,
             0
           ],
+          "factor": "low colonial tax",
           "effects": {
             "revenueFromColonies": -0.2,
             "colonialUnrestPerDay": -0.2
@@ -427,6 +434,7 @@
             0,
             0
           ],
+          "factor": "moderate colonial tax",
           "effects": {
             "revenueFromColonies": 0,
             "colonialUnrestPerDay": 0
@@ -441,6 +449,7 @@
             -3,
             2
           ],
+          "factor": "high colonial tax",
           "effects": {
             "revenueFromColonies": 2,
             "colonialUnrestPerDay": 0.6,
@@ -456,6 +465,7 @@
             -5,
             4
           ],
+          "factor": "punitive colonial tax",
           "effects": {
             "revenueFromColonies": 3,
             "colonialUnrestPerDay": 1.2,

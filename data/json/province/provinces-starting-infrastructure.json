@@ -1591,7 +1591,7 @@
       "civilianFactories": 2
     },
     "helgen_highlands": {"road": 1, "electricity": 1},
-    "guatu_desert": {"road": 3, "electricity": 2, "supplyHub": 1},
+    "vatu_desert": {"road": 3, "electricity": 2, "supplyHub": 1},
     "kramsas": {
       "road": 2,
       "electricity": 2,
