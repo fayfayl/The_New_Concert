@@ -5,8 +5,8 @@ const { CLOCK_EPOCH, DAY_MS, TICKS_PER_DAY, clock, els, governmentChanged, live,
 const { realmOf } = await import(`../world/mapdata.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let SPIRIT_ART, buildLandSilhouette, flagSlug, flagSrc, governmentPosition, happinessOf, happinessTip, leaderTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, paintHud, quitToStartMenu, randomGrain, select, setLoadingNote, setLoadingProgress, setLoadingScreen, shortNameOf, spiritById, spiritTip, stabilityOf, stabilityTip;
-export function link(all) { ({ SPIRIT_ART, buildLandSilhouette, flagSlug, flagSrc, governmentPosition, happinessOf, happinessTip, leaderTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, paintHud, quitToStartMenu, randomGrain, select, setLoadingNote, setLoadingProgress, setLoadingScreen, shortNameOf, spiritById, spiritTip, stabilityOf, stabilityTip } = all); }
+let SPIRIT_ART, buildLandSilhouette, flagSlug, flagSrc, formTip, governmentPosition, happinessOf, happinessTip, ideologyTip, industryTip, leaderTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, paintHud, quitToStartMenu, randomGrain, select, setLoadingNote, setLoadingProgress, setLoadingScreen, shortNameOf, spiritById, spiritTip, stabilityOf, stabilityTip;
+export function link(all) { ({ SPIRIT_ART, buildLandSilhouette, flagSlug, flagSrc, formTip, governmentPosition, happinessOf, happinessTip, ideologyTip, industryTip, leaderTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, paintHud, quitToStartMenu, randomGrain, select, setLoadingNote, setLoadingProgress, setLoadingScreen, shortNameOf, spiritById, spiritTip, stabilityOf, stabilityTip } = all); }
 
 const PORTRAIT_DIR = './data/img/portraits/';
 const PORTRAIT_PLACEHOLDER = PORTRAIT_DIR + 'placeholder.png';
@@ -334,17 +334,24 @@ function paintCountry(w, tag, polity) {
   const stabilityRow = infoRow('Stability', Math.round(stability) + '%');
   const happinessRow = infoRow('Happiness', Math.round(figures.happiness) + '%');
   const manpowerRow = infoRow('Manpower', menText(manpower.pool));
+  const industryRow = infoRow('Industry', `${Math.round(figures.civilian)} civilian, ${Math.round(figures.military)} military, ${Math.round(figures.dockyards)} dockyards`);
+  const ideologyRow = infoRow('Ideology', ideology || '—');
+  const formRow = infoRow('Government', gov?.form || '—');
+  const creed = ideologyTip(w, ideology);
   meterTip(stabilityRow, stabilityTip(w, tag, stability));
   meterTip(manpowerRow, manpowerTip(w, tag, manpower));
   meterTip(happinessRow, happinessTip(w, tag));
+  meterTip(industryRow, industryTip(w, tag));
+  if (creed) meterTip(ideologyRow, creed);
+  if (gov) meterTip(formRow, formTip(w, gov));
   if (leader) meterTip(leaderRow, leaderTip(w, leader));
   byId('choose-info').replaceChildren(
     leaderRow,
     infoRow('Population', menText(figures.people)),
-    infoRow('Industry', `${Math.round(figures.civilian)} civilian, ${Math.round(figures.military)} military, ${Math.round(figures.dockyards)} dockyards`),
+    industryRow,
     infoRow('Army size', '—'),
-    infoRow('Ideology', ideology || '—'),
-    infoRow('Government', gov?.form || '—'),
+    ideologyRow,
+    formRow,
     stabilityRow,
     happinessRow,
     manpowerRow,

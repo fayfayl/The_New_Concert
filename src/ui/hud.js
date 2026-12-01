@@ -131,7 +131,7 @@ function pointMakers(w, tag) {
 
 // A country's points with its members', as the bar shows them.
 function pointsOf(w, tag) {
-  const out = { points: 0, equipment: 0, ships: 0, research: 0 };
+  const out = { points: 0, goods: 0, equipment: 0, ships: 0, research: 0 };
   for (const id of pointMakers(w, tag)) {
     const b = live.lastIndustry.get(id);
     for (const k of Object.keys(out)) out[k] += b[k] || 0;
@@ -231,6 +231,38 @@ function researchTip(w, tag, b) {
     + tipLine('Research slots', b?.slots ?? 1);
 }
 
+// Each kind of point's breakdown, with its title and field for a realm's.
+const POINT_TIPS = {
+  construction: [constructionTip, 'Construction points', 'points'],
+  equipment: [equipmentTip, 'Equipment points', 'equipment'],
+  ships: [shipsTip, 'Ship points', 'ships'],
+  research: [researchTip, 'Research points', 'research'],
+};
+
+// A kind of point's tooltip: the country's breakdown, or member by member for a realm.
+function pointTip(w, tag, kind) {
+  const [tip, title, field] = POINT_TIPS[kind];
+  const makers = pointMakers(w, tag);
+  return makers.length === 1 && makers[0] === tag ? tip(w, tag, live.lastIndustry.get(tag)) : memberTip(w, tag, title, field);
+}
+
+// A country's daily output with its members', a line for each kind.
+function industryTip(w, tag) {
+  const b = pointsOf(w, tag);
+  return '<b>Industry</b><div class="sub">Per day</div>'
+    + tipLine('Construction points', tenths(b.points))
+    + tipLine('Consumer goods', tenths(b.goods))
+    + tipLine('Equipment points', tenths(b.equipment))
+    + tipLine('Ship points', tenths(b.ships));
+}
+
+// A form of government and whether the country holds elections.
+function formTip(w, gov) {
+  const form = w.government?.ideologies?.forms?.find((f) => f.name === gov.form);
+  return `<b>${gov.form}</b>`
+    + tipLine('Elections', (gov.elections ?? form?.elections) ? 'Yes' : 'No');
+}
+
 const COMMAND_BASE = 0.5;
 
 function commandPowerTip(w, tag) {
@@ -327,19 +359,16 @@ function paintHud(now = false) {
   paintedTag = tag;
 
   const b = pointsOf(w, tag);
-  const own = live.lastIndustry?.get?.(tag);
-  const makers = pointMakers(w, tag);
-  const alone = makers.length === 1 && makers[0] === tag;
   for (const v of VALUES) cells.get(v.id).figure.textContent = v.read(w, tag, b);
 
   const stability = stabilityOf(w, tag), manpower = manpowerOf(w, tag);
   const tips = {
     politicalPower: politicalPowerTip(w, tag),
     treasury: treasuryTip(tag),
-    construction: alone ? constructionTip(w, tag, own) : memberTip(w, tag, 'Construction points', 'points'),
-    equipment: alone ? equipmentTip(w, tag, own) : memberTip(w, tag, 'Equipment points', 'equipment'),
-    ships: alone ? shipsTip(w, tag, own) : memberTip(w, tag, 'Ship points', 'ships'),
-    research: alone ? researchTip(w, tag, own) : memberTip(w, tag, 'Research points', 'research'),
+    construction: pointTip(w, tag, 'construction'),
+    equipment: pointTip(w, tag, 'equipment'),
+    ships: pointTip(w, tag, 'ships'),
+    research: pointTip(w, tag, 'research'),
     stability: stabilityTip(w, tag, stability),
     happiness: happinessTip(w, tag),
     manpower: manpowerTip(w, tag, manpower),
@@ -389,4 +418,4 @@ function wireHud() {
   setInterval(paintHud, HUD_REFRESH_MS);
 }
 
-export { tipLabel, happinessTip, paintHud, randomGrain, wireHud };
+export { tipLabel, happinessTip, pointTip, industryTip, formTip, paintHud, randomGrain, wireHud };

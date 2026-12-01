@@ -294,7 +294,7 @@ function stabilityTip(w, polityId, value) {
   const terms = stabilityTerms(w, polityId);
   const line = (label, n, cls, kind) => '<div class="cm-line"><span>'
     + (kind === 'spirit' ? '<i>' + label + '</i>' : tipLabel(w, label)) + '</span><b'
-    + (cls ? ' class="' + cls + '"' : '') + '>' + (n > 0 ? '+' : '') + Math.round(n)
+    + (cls ? ' class="' + cls + '"' : '') + '>' + (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + Math.abs(Math.round(n))
     + '%</b></div>';
   return '<b>Stability</b>'
     + '<div class="cm-line"><span>Baseline</span><b>50%</b></div>'

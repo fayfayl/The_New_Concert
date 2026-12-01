@@ -224,20 +224,25 @@ const FIGURE_TOKEN = /\b(PERCENTAGE|PERCENT|POINTS|NUMBER|DAYS|MULTIPLIER|PERDAY
 // Whether a modifier figure is a stated level.
 const isLevel = (m, stated) => m?.level === 'always' || (m?.level === 'law' && stated);
 
+// Markup with its first letter, past any leading tags, in capitals.
+const capitaliseFirst = (html) => String(html).replace(/^((?:\s*<[^>]+>)*\s*)(\p{Ll})/u,
+  (_, tags, c) => tags + c.toUpperCase());
+
 function modifierLine(w, key, v, subject, stated, target) {
   const m = w.government?.modifiers?.modifiers?.[key];
   const shown = m?.shown || key;
   const bare = isLevel(m, stated);
-  const sign = (n) => (bare ? '' : n >= 0 ? '+' : '');
+  const sign = (n) => (n < 0 ? '\u2212' : bare ? '' : '+');
   const figure = (token) => {
     if (typeof v !== 'number') return String(v);
-    if (token === 'PERCENTAGE') return sign(v) + Number((v * 100).toFixed(1)) + '%';
-    if (token === 'PERCENT') return sign(v) + v + '%';
+    const a = Math.abs(v);
+    if (token === 'PERCENTAGE') return sign(v) + Number((a * 100).toFixed(1)) + '%';
+    if (token === 'PERCENT') return sign(v) + a + '%';
     if (token === 'MULTIPLIER') return '\u00d7' + v;
     if (token === 'OPTION') return String(v);
-    if (token === 'DAYS') return v + ' days';
-    if (token === 'PERDAY') return sign(v) + Number(v.toFixed(3));
-    return sign(v) + (Math.abs(v) < 1 ? Number(v.toFixed(3)) : v);
+    if (token === 'DAYS') return (v < 0 ? '\u2212' : '') + a + ' days';
+    if (token === 'PERDAY') return sign(v) + Number(a.toFixed(3));
+    return sign(v) + (a < 1 ? Number(a.toFixed(3)) : a);
   };
 
   const hit = shown.match(FIGURE_TOKEN);
@@ -250,13 +255,13 @@ function modifierLine(w, key, v, subject, stated, target) {
   const polityOfLine = holder ? w.table?.polityById?.get(holder) : null;
   if (!hit) {
     return '<div class="cm-line"><span>'
-      + fillTokens(shown, subject ? null : (holder ?? null), w.government, polityOfLine, true)
+      + capitaliseFirst(fillTokens(shown, subject ? null : (holder ?? null), w.government, polityOfLine, true))
       + '</span></div>';
   }
   const base = shown.replace(hit[0], '').replace(/\s+/g, ' ').trim();
   const named = subject ? subject + ' ' + base : base;
   const text = target === 'all' ? named.replaceAll('IDEOLOGY_DEMONYM ', 'all ') : named;
-  const label = fillTokens(text, subject ? null : (holder ?? null), w.government, polityOfLine, true);
+  const label = capitaliseFirst(fillTokens(text, subject ? null : (holder ?? null), w.government, polityOfLine, true));
   return '<div class="cm-line"><span>' + label + '</span><b' + cls + '>'
     + figure(hit[0]) + '</b></div>';
 }
@@ -373,10 +378,19 @@ function lawTip(w, category, option) {
   return head + Object.entries(opt?.effects || {})
     .map(([k, v]) => modifierLines(w, k, v, true, null, true)).join('');
 }
+
+// Tooltip for an ideology, or null for one with no entry.
+function ideologyTip(w, name) {
+  const ideology = w.government?.ideologies?.ideologies?.find((i) => i.name === name);
+  if (!ideology) return null;
+  return '<b>' + ideology.name + '</b>' + Object.entries(ideology.effects || {})
+    .map(([k, v]) => modifierLines(w, k, v)).join('');
+}
+
 const diploRow = (label, value, icon) =>
   '<div class="diplo-row">' + (icon ? '<i class="ico ' + icon + '"></i>' : '')
   + '<span class="lab">' + label + '</span>'
   + (value == null ? '' : '<span class="val">' + value + '</span>')
   + '</div>';
 
-export { tipName, maskFlagShading, FLAG_DIR, flagFile, FLAG_PLACEHOLDER, flagMissing, flaggedName, capitaliseArticle, flagSlug, flagSrc, miniFlag, goodName, resourceIcon, relationTip, lawLabel, LOWER_IS_BETTER, FIGURE_TOKEN, isLevel, modifierLine, modifierLines, spiritTip, DIPLO_DOCTRINE_LABEL, doctrineTip, lawTip, diploRow };
+export { tipName, maskFlagShading, FLAG_DIR, flagFile, FLAG_PLACEHOLDER, flagMissing, flaggedName, capitaliseArticle, flagSlug, flagSrc, miniFlag, goodName, resourceIcon, relationTip, lawLabel, LOWER_IS_BETTER, FIGURE_TOKEN, isLevel, modifierLine, modifierLines, spiritTip, DIPLO_DOCTRINE_LABEL, doctrineTip, lawTip, ideologyTip, diploRow };

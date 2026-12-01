@@ -47,10 +47,11 @@ function partsMarkup(title, parts, empty, risingIsGood = true, digits = null, un
   const body = parts.length
     ? [...parts].sort((a, b) => b[1] - a[1])
       .map(([label, n]) => {
-        const sign = n > 0 ? '+' : '';
-        const round = digits !== null ? n.toFixed(digits)
-          : Math.abs(n) < 1 ? n.toFixed(2)
-            : Math.abs(n) < 10 ? n.toFixed(1) : n.toFixed(0);
+        const a = Math.abs(n);
+        const round = digits !== null ? a.toFixed(digits)
+          : a < 1 ? a.toFixed(2)
+            : a < 10 ? a.toFixed(1) : a.toFixed(0);
+        const sign = n > 0 ? '+' : Number(round) > 0 ? '−' : '';
         const good = n > 0 === risingIsGood;
         return `<div class="cm-line"><span>${label}</span><b class="${good ? 'up' : 'down'}">${sign}${round}${unit}</b></div>`;
       })

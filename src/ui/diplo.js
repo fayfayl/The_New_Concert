@@ -4,8 +4,8 @@ const VERSION = new URL(import.meta.url).search;
 const { CLOCK_EPOCH, DAY_MS, clock, els, governmentChanged, live, state } = await import(`../core/core.js${VERSION}`);
 
 // Functions from other modules, filled in by main.js once every module has loaded.
-let DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, governingIdeologyOf, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip;
-export function link(all) { ({ DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, governingIdeologyOf, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip } = all); }
+let DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, governingIdeologyOf, ideologyTip, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, pointTip, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip;
+export function link(all) { ({ DENOUNCE_RELATIONS, capitaliseArticle, aidPoliticalPower, actionDailyCost, activeAgreements, activeLeases, bothKeys, builtLevel, colonyHolder, giveDevelopmentAid, guarantees, occupiedFraction, pairRelations, paintHud, voiceOf, voicedKey, closeCard, diploRow, doctrineOf, doctrineTip, flagSlug, flagSrc, governmentPosition, governingIdeologyOf, ideologyTip, label, lawTip, manpowerOf, manpowerTip, maskFlagShading, menText, meterTip, modifierLines, playSelect, pointTip, provincesUnder, relationTip, relationsBetween, tipLabel, flaggedName, selectCounty, shortNameOf, spiritById, spiritGuarantees, spiritTip, stabilityOf, stabilityTip } = all); }
 
 const cardOpen = () => els.card.classList.contains('open');
 
@@ -514,6 +514,9 @@ function openDiplo(polityId) {
   try { named = gov ? governmentPosition(w, polityId).ideology : null; } catch { named = null; }
   els.diploIdeology.textContent = named || '\u2014';
   els.diploIdeology.classList.toggle('blank', !named);
+  const creed = ideologyTip(w, named);
+  if (creed) meterTip(els.diploIdeology, creed);
+  else { els.diploIdeology.onmouseenter = null; els.diploIdeology.onmousemove = null; els.diploIdeology.onmouseleave = null; }
   els.diploElection.textContent = votes ? 'Next Election TBD' : 'No Election';
   els.diploFocus.textContent = 'No National Focus set';
 
@@ -615,6 +618,11 @@ function openDiplo(polityId) {
     + diploRow('Military factories', f.mil, 'mil')
     + diploRow('Civilian factories', f.civ, 'civ')
     + diploRow('Dockyards', f.docks, 'dock');
+  // Each factory row's points, as the top bar shows them.
+  for (const [icon, kind] of [['mil', 'equipment'], ['civ', 'construction'], ['dock', 'ships']]) {
+    const row = els.diploLedgerRight.querySelector('.ico.' + icon)?.parentElement;
+    if (row) meterTip(row, pointTip(w, polityId, kind));
+  }
 
   showDiploTab('diplomacy');
   els.diplo.classList.add('open');

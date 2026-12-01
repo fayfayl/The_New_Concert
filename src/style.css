@@ -2449,7 +2449,6 @@ canvas.panning {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: sepia(.35) contrast(1.05);
 }
 
 .diplo-photo::after {
@@ -2751,7 +2750,6 @@ canvas.panning {
   height: 46px;
   border: 1px solid var(--ink-2);
   background: #cfc4a6 url("../data/img/portraits/placeholder.png") center / cover no-repeat;
-  filter: sepia(.35) contrast(1.05);
 }
 
 .diplo-tile.empty::after {
