@@ -331,7 +331,7 @@ function spiritTotal(w, p, key) {
 
 // Multiplier on a province's tax on the way to the treasury.
 function taxMultiplier(w, p, happiness) {
-  const parts = [...spiritEffect(w, p, 'taxRevenue'), ...actEffect(w, p, 'taxRevenue')];
+  const parts = [...spiritEffect(w, p, 'taxRevenue'), ...actEffect(w, p, 'taxRevenue'), ...leaderParts(w, p, 'taxRevenue')];
   const mods = parts.reduce((a, [, n]) => a + n, 0);
   return { value: (0.5 + happiness / 100) * (1 + mods), parts };
 }
@@ -561,6 +561,7 @@ function happinessOf(w, p, stats, today) {
   for (const [name, n] of Object.entries(foodHappiness(w, p) || {})) add(name, name === 'consumer goods shortage' ? n * (live.goodsNeed?.get(p.id) ?? 1) : n);
   for (const [name, n] of spiritEffect(w, p, 'happiness')) add(name, n);
   for (const [name, n] of actEffect(w, p, 'happiness')) add(name, n);
+  for (const [name, n] of leaderParts(w, p, 'happiness')) add(name, n);
   const creed = governingIdeologyOf(w, polityOf(w, p)?.id);
   add(creed ? `${demonymOf(creed)} government` : 'government', ideologyHappiness(w, p));
 

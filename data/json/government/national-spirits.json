@@ -969,7 +969,8 @@
         "stability": 5
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "palace_guard"
     },
     {
       "id": "cunarian_capital",
@@ -986,12 +987,13 @@
         "happiness": -4
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "cunarian_capital"
     },
     {
       "id": "loxunlans_abroad",
       "name": "Loxunlans Abroad",
-      "description": "More than a third of all Loxunlans reside in our neighbours. We still pay for their schools and newspapers in all three countries.",
+      "description": "More than a third of all Loxunlans reside in our neighbours. We have assisted in the upkeep of their schools and newspapers since the 19th century.",
       "polity": [
         "LOX"
       ],
@@ -1001,7 +1003,8 @@
         "politicalPower": -0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "loxunlans_abroad"
     },
     {
       "id": "syndicates",
@@ -1024,7 +1027,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "syndicates"
     },
     {
       "id": "neutral_foreign_policy",
@@ -1039,7 +1043,8 @@
         "militaryAllianceTension": 90
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "neutral_foreign_policy"
     },
     {
       "id": "elective_crown",
@@ -1054,7 +1059,8 @@
         "stability": 4
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "elective_crown"
     },
     {
       "id": "winged_kingdom",
@@ -1073,7 +1079,8 @@
         }
       },
       "permanent": true,
-      "tags": []
+      "tags": [],
+      "image": "winged_kingdom"
     },
     {
       "id": "the_great_slump_spt",
@@ -1092,11 +1099,12 @@
         "happiness": -6
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "the_great_slump_spt"
     },
     {
-      "id": "the_five_nations",
-      "name": "The Five Nations",
+      "id": "five_nations",
+      "name": "Five Nations",
       "description": "The Jenensavezin Civil War has ended, yet our people still nurse grievances against each other, which must be addressed before they boil over again.",
       "polity": [
         "JEN"
@@ -1106,7 +1114,8 @@
         "lawAdoptionCost": 0.2
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "five_nations"
     },
     {
       "id": "exhausted_army",
@@ -1123,7 +1132,8 @@
         "supplyUse": 0.2
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "exhausted_army"
     },
     {
       "id": "widespread_unemployment",
@@ -1145,7 +1155,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "widespread_unemployment"
     },
     {
       "id": "crown_in_exile",
@@ -1162,7 +1173,8 @@
         "stability": -5
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "crown_in_exile"
     },
     {
       "id": "from_malejos_to_yakakana",
@@ -1177,7 +1189,8 @@
         "politicalPower": -0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "from_malejos_to_yakakana"
     },
     {
       "id": "continental_revolution",
@@ -1199,7 +1212,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "continental_revolution"
     },
     {
       "id": "death_of_a_leader",
@@ -1214,7 +1228,8 @@
         "stability": -4
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "death_of_a_leader"
     },
     {
       "id": "cost_of_living",
@@ -1234,7 +1249,8 @@
         "taxRevenue": -0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "cost_of_living"
     },
     {
       "id": "free_port",
@@ -1256,7 +1272,8 @@
       "permanent": false,
       "tags": [
         "entrepot"
-      ]
+      ],
+      "image": "free_port"
     },
     {
       "id": "metropolis",
@@ -1274,7 +1291,8 @@
         "happiness": -11
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "metropolis"
     },
     {
       "id": "heir_of_the_guzogalic_empire",
@@ -1298,6 +1316,7 @@
       },
       "permanent": false,
       "tags": [],
+      "image": "heir_of_the_guzogalic_empire",
       "factor": "racial discrimination",
       "inProvinces": {
         "provinces": [
@@ -1336,7 +1355,8 @@
         "ministerCost": 0.25
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "shadow_of_aroyan"
     },
     {
       "id": "economic_downturn_aus",
@@ -1353,7 +1373,8 @@
         "stability": -10
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "economic_downturn_aus"
     },
     {
       "id": "declared_neutrality",
@@ -1367,7 +1388,8 @@
         "cannotMilitaryAlly": true
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "declared_neutrality"
     },
     {
       "id": "brown_water_navy",
@@ -1382,7 +1404,8 @@
         "dockyardOutput": -0.15
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "brown_water_navy"
     },
     {
       "id": "aroyani_irredentism",
@@ -1402,12 +1425,13 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "aroyani_irredentism"
     },
     {
       "id": "recovering_from_civil_war",
       "name": "Recovering From Civil War",
-      "description": "The fighting has finally ended, but recovery  has been slow, especially with the great slump ongoing.",
+      "description": "The fighting has finally ended, but recovery has been slow, especially with the great slump ongoing.",
       "factor": "economic turmoil",
       "polity": [
         "EMS"
@@ -1421,7 +1445,8 @@
         "construction": -0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "recovering_from_civil_war"
     },
     {
       "id": "political_corruption",
@@ -1440,7 +1465,8 @@
         "construction": -0.08
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "political_corruption"
     },
     {
       "id": "strait_of_malos",
@@ -1455,7 +1481,8 @@
         "dockyardOutput": 0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "strait_of_malos"
     },
     {
       "id": "hymn_of_the_martyrs",
@@ -1474,7 +1501,8 @@
         }
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "hymn_of_the_martyrs"
     },
     {
       "id": "standard_kewish",
@@ -1493,7 +1521,8 @@
         "research": -0.08
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "standard_kewish"
     },
     {
       "id": "bumish_exiles",
@@ -1508,7 +1537,8 @@
         "tradeIncomeWithTarget": -0.5
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "bumish_exiles"
     },
     {
       "id": "loyalty_of_the_tribes",
@@ -1784,7 +1814,8 @@
         "research": -0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "centralised_economy"
     },
     {
       "id": "reformist_association",
@@ -1805,7 +1836,8 @@
       "permanent": false,
       "tags": [
         "paramilitaries"
-      ]
+      ],
+      "image": "reformist_association"
     },
     {
       "id": "home_waters",
@@ -1820,7 +1852,8 @@
         "defence": 0.1
       },
       "permanent": false,
-      "tags": []
+      "tags": [],
+      "image": "home_waters"
     },
     {
       "id": "kedar_illeri",
